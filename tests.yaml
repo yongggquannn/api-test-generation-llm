@@ -1,0 +1,14 @@
+openapi: 3.1.0 info:
+  title: Customer API   version: 1.0.0 paths:   /customers:     post:
+      summary: Create a new customer       requestBody:         required: true         content:
+          application/json:             schema:
+              type: object               required:                 - name                 - email               properties:                 name:
+                  type: string                   minLength: 1                 email:
+                  type: string                   format: email       responses:         '201':
+          description: Customer created successfully         '400':
+          description: Invalid input         '409':
+          description: Duplicate email
+  /customers/{id}:     get:
+      summary: Retrieve a customer by ID       parameters:         - in: path           name: id           required: true           schema:
+            type: string       responses:         '200':
+          description: Customer retrieved successfully         '404':           description: Customer not found
