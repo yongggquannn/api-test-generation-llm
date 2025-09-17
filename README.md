@@ -1,5 +1,3 @@
-
-cat > README.md << 'EOF'
 # Simple demo for parsing OpenAPI 3 (YAML or JSON) with openapi3-parser
 
 ## 📁 Files
