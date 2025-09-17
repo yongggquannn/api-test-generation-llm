@@ -1,12 +1,31 @@
-# Simple demo for parsing OpenAPI 3 (YAML or JSON) with openapi3-parser
+# XAPI Spec Analyzer (external)
 
-## 📁 Files
-- `petstore.yaml` — example OpenAPI YAML
-- `explore_spec.py` — script to print info, servers, tags, paths, components
-- `requirements.txt` — Python dependency list
+CLI and API for third-party teams to analyze OpenAPI 3.1 / AsyncAPI 3.0 specs using X‑Venture's language service without accessing the main repo.
 
-## ℹ️ Description
-This is a small demo project showing how to parse OpenAPI 3 specifications (YAML or JSON) using Python and the `openapi3-parser` package. 
+## Install
 
-It prints API info, servers, tags, paths, operations, and components for exploration and testing.
+```
+npm install
+npm run build
+```
 
+## CLI
+
+```
+node build/cli.js path/to/spec.yaml --format json
+```
+
+Outputs detected spec, diagnostics, and (for OpenAPI 3.1) a mapped UI model.
+
+## API
+
+```ts
+import { analyzeSpec } from '@nus-dev/xapi-spec-analyzer';
+
+const res = analyzeSpec(specString);
+console.log(res.spec, res.diagnostics);
+```
+
+## Notes
+- Uses existing `@x-venture/language-server` and `@x-venture/xapi-editor-core` under the hood.
+- No Monaco dependency is required at runtime.

@@ -1,0 +1,50 @@
+{
+  "name": "@nus-dev/xapi-spec-analyzer",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Standalone CLI and API to analyze OpenAPI/AsyncAPI specs using X-Venture language services.",
+  "type": "module",
+  "main": "build/index.js",
+  "types": "build/index.d.ts",
+  "bin": {
+    "xapi-analyze": "build/cli.js"
+  },
+  "scripts": {
+    "build": "tsc --pretty && npm run bundle",
+    "bundle": "esbuild src/index.ts --bundle --platform=node --format=esm --external:rxjs --external:@auth0/angular-jwt --external:@angular/compiler --external:@angular/platform-browser-dynamic --external:axios --external:yaml --alias:monaco-editor-core=./monaco-stub.js --loader:.css=empty --loader:.ttf=dataurl --outfile=build/index.js && esbuild src/cli.ts --bundle --platform=node --format=esm --external:rxjs --external:@auth0/angular-jwt --external:@angular/compiler --external:@angular/platform-browser-dynamic --external:axios --external:yaml --alias:monaco-editor-core=./monaco-stub.js --loader:.css=empty --loader:.ttf=dataurl --outfile=build/cli.js",
+    "clean": "rimraf build/",
+    "start": "node build/cli.js",
+    "dev": "node --loader ts-node/esm src/cli.ts",
+    "analyze:sample": "node build/cli.js samples/oas31-petstore-min.json --format json"
+  },
+  "keywords": [
+    "openapi",
+    "asyncapi",
+    "ast",
+    "diagnostics",
+    "x-venture"
+  ],
+  "author": "X-Venture / Nus Development",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@angular/compiler": "^20.3.0",
+    "@angular/platform-browser-dynamic": "^20.3.0",
+    "@auth0/angular-jwt": "^5.2.0",
+    "@x-venture/language-server": "^3.0.22",
+    "@x-venture/project-api": "^3.0.17",
+    "@x-venture/xapi-editor-core": "^0.0.38",
+    "@x-venture/xapi-grammar": "^0.0.4",
+    "@x-venture/xapi-oas-grammar": "^0.0.15",
+    "@x-venture/xapi-parser": "^3.0.6",
+    "@x-venture/xapi-types": "^0.0.2",
+    "rxjs": "^7.8.2",
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.25",
+    "esbuild": "^0.21.5",
+    "rimraf": "^3.0.2",
+    "ts-node": "10.9.2",
+    "typescript": "^5.4.5"
+  }
+}
