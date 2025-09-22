@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info:
+  # Missing required title field
+  version: 1.0.0
+  description: Invalid OpenAPI spec for testing error handling
+# Missing required paths field
+servers:
+  - url: https://api.example.com
+components:
+  schemas:
+    Pet:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string

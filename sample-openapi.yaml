@@ -1,0 +1,679 @@
+openapi: 3.1.0
+info:
+  title: Pet Store API
+  version: 1.2.3
+  description: |
+    A comprehensive pet store API demonstrating OpenAPI 3.1.0 features.
+    This API allows you to manage pets, users, and store orders.
+  termsOfService: https://petstore.example.com/terms
+  contact:
+    name: Pet Store Support
+    url: https://petstore.example.com/support
+    email: support@petstore.example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  summary: Pet Store API for managing pets and orders
+servers:
+  - url: https://api.petstore.example.com/v1
+    description: Production server
+  - url: https://staging-api.petstore.example.com/v1
+    description: Staging server
+  - url: http://localhost:3000/v1
+    description: Development server
+
+paths:
+  /pets:
+    get:
+      summary: List all pets
+      description: Retrieve a list of all pets in the store with optional filtering
+      operationId: listPets
+      tags:
+        - pets
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of pets to return
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          description: Filter pets by status
+          required: false
+          schema:
+            type: string
+            enum: [available, pending, sold]
+        - name: category
+          in: query
+          description: Filter pets by category name
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 50
+      responses:
+        '200':
+          description: A list of pets
+          headers:
+            X-Total-Count:
+              description: Total number of pets
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+              examples:
+                pets_example:
+                  summary: Example pets response
+                  value:
+                    - id: 1
+                      name: Buddy
+                      category:
+                        id: 1
+                        name: Dogs
+                      status: available
+                      photoUrls:
+                        - https://example.com/buddy1.jpg
+                        - https://example.com/buddy2.jpg
+                      tags:
+                        - id: 1
+                          name: friendly
+                        - id: 2
+                          name: trained
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      summary: Add a new pet
+      description: Add a new pet to the store
+      operationId: addPet
+      tags:
+        - pets
+      requestBody:
+        description: Pet object that needs to be added to the store
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPet'
+            examples:
+              new_dog:
+                summary: Example new dog
+                value:
+                  name: Max
+                  category:
+                    id: 1
+                    name: Dogs
+                  status: available
+                  photoUrls:
+                    - https://example.com/max.jpg
+                  tags:
+                    - id: 1
+                      name: playful
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/NewPet'
+      responses:
+        '201':
+          description: Pet created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+      security:
+        - api_key: []
+        - petstore_auth:
+            - write:pets
+            - read:pets
+
+  /pets/{petId}:
+    get:
+      summary: Get pet by ID
+      description: Returns a single pet by its ID
+      operationId: getPetById
+      tags:
+        - pets
+      parameters:
+        - name: petId
+          in: path
+          description: ID of pet to return
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: Pet details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '400':
+          description: Invalid ID supplied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Pet not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Update an existing pet
+      description: Update an existing pet by ID
+      operationId: updatePet
+      tags:
+        - pets
+      parameters:
+        - name: petId
+          in: path
+          description: ID of pet to update
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        description: Pet object that needs to be updated
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pet'
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/Pet'
+      responses:
+        '200':
+          description: Pet updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '400':
+          description: Invalid ID supplied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Pet not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+      security:
+        - api_key: []
+        - petstore_auth:
+            - write:pets
+            - read:pets
+    delete:
+      summary: Delete a pet
+      description: Delete a pet by ID
+      operationId: deletePet
+      tags:
+        - pets
+      parameters:
+        - name: api_key
+          in: header
+          description: API key for authentication
+          required: false
+          schema:
+            type: string
+        - name: petId
+          in: path
+          description: Pet ID to delete
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '204':
+          description: Pet deleted successfully
+        '400':
+          description: Invalid pet ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Pet not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+        - api_key: []
+        - petstore_auth:
+            - write:pets
+
+  /users:
+    post:
+      summary: Create user
+      description: Create a new user account
+      operationId: createUser
+      tags:
+        - users
+      requestBody:
+        description: User object
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/User'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Invalid user data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /users/login:
+    get:
+      summary: User login
+      description: Authenticate user and return session token
+      operationId: loginUser
+      tags:
+        - users
+      parameters:
+        - name: username
+          in: query
+          description: Username for login
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 50
+        - name: password
+          in: query
+          description: Password for login
+          required: true
+          schema:
+            type: string
+            format: password
+            minLength: 6
+      responses:
+        '200':
+          description: Successful login
+          headers:
+            X-Rate-Limit:
+              description: Calls per hour allowed by the user
+              schema:
+                type: integer
+                format: int32
+            X-Expires-After:
+              description: Date/time when the token expires
+              schema:
+                type: string
+                format: date-time
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    description: Authentication token
+                  expiresAt:
+                    type: string
+                    format: date-time
+                    description: Token expiration time
+        '400':
+          description: Invalid username/password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    Pet:
+      type: object
+      required:
+        - name
+        - photoUrls
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Unique identifier for the pet
+          examples: [10, 20, 30]
+        name:
+          type: string
+          description: Pet name
+          examples: ["Buddy", "Max", "Bella"]
+          minLength: 1
+          maxLength: 100
+        category:
+          $ref: '#/components/schemas/Category'
+        photoUrls:
+          type: array
+          description: URLs of pet photos
+          items:
+            type: string
+            format: uri
+            examples: ["https://example.com/photo1.jpg"]
+          minItems: 1
+        tags:
+          type: array
+          description: Tags associated with the pet
+          items:
+            $ref: '#/components/schemas/Tag'
+        status:
+          type: string
+          description: Pet status in the store
+          enum: [available, pending, sold]
+          default: available
+      example:
+        id: 10
+        name: Buddy
+        category:
+          id: 1
+          name: Dogs
+        photoUrls:
+          - https://example.com/buddy.jpg
+        tags:
+          - id: 1
+            name: friendly
+        status: available
+
+    NewPet:
+      type: object
+      required:
+        - name
+        - photoUrls
+      properties:
+        name:
+          type: string
+          description: Pet name
+          minLength: 1
+          maxLength: 100
+        category:
+          $ref: '#/components/schemas/Category'
+        photoUrls:
+          type: array
+          description: URLs of pet photos
+          items:
+            type: string
+            format: uri
+          minItems: 1
+        tags:
+          type: array
+          description: Tags associated with the pet
+          items:
+            $ref: '#/components/schemas/Tag'
+        status:
+          type: string
+          description: Pet status in the store
+          enum: [available, pending, sold]
+          default: available
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Category ID
+        name:
+          type: string
+          description: Category name
+          examples: ["Dogs", "Cats", "Birds"]
+          minLength: 1
+          maxLength: 50
+      example:
+        id: 1
+        name: Dogs
+
+    Tag:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Tag ID
+        name:
+          type: string
+          description: Tag name
+          examples: ["friendly", "trained", "playful"]
+          minLength: 1
+          maxLength: 30
+      example:
+        id: 1
+        name: friendly
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: User ID
+        username:
+          type: string
+          description: Username
+          minLength: 3
+          maxLength: 50
+        firstName:
+          type: string
+          description: First name
+          maxLength: 50
+        lastName:
+          type: string
+          description: Last name
+          maxLength: 50
+        email:
+          type: string
+          format: email
+          description: User email address
+        password:
+          type: string
+          format: password
+          description: User password
+          minLength: 6
+          writeOnly: true
+        phone:
+          type: string
+          description: Phone number
+          pattern: '^[\+]?[1-9][\d]{0,15}$'
+        userStatus:
+          type: integer
+          format: int32
+          description: User status
+          enum: [0, 1, 2]
+          default: 1
+      example:
+        id: 10
+        username: john_doe
+        firstName: John
+        lastName: Doe
+        email: john@example.com
+        phone: "+1234567890"
+        userStatus: 1
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: Error code
+        message:
+          type: string
+          description: Error message
+        details:
+          type: string
+          description: Additional error details
+      example:
+        code: 400
+        message: Invalid request
+        details: The request parameters are malformed
+
+    ValidationError:
+      type: object
+      required:
+        - code
+        - message
+        - errors
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: Error code
+          const: 422
+        message:
+          type: string
+          description: Error message
+          const: Validation failed
+        errors:
+          type: array
+          description: List of validation errors
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                description: Field that failed validation
+              message:
+                type: string
+                description: Validation error message
+      example:
+        code: 422
+        message: Validation failed
+        errors:
+          - field: name
+            message: Name is required
+          - field: photoUrls
+            message: At least one photo URL is required
+
+  securitySchemes:
+    api_key:
+      type: apiKey
+      name: api_key
+      in: header
+      description: API key for authentication
+    petstore_auth:
+      type: oauth2
+      description: OAuth2 authentication
+      flows:
+        implicit:
+          authorizationUrl: https://petstore.example.com/oauth/authorize
+          scopes:
+            write:pets: Modify pets in your account
+            read:pets: Read your pets
+        authorizationCode:
+          authorizationUrl: https://petstore.example.com/oauth/authorize
+          tokenUrl: https://petstore.example.com/oauth/token
+          scopes:
+            write:pets: Modify pets in your account
+            read:pets: Read your pets
+
+  parameters:
+    PetIdParam:
+      name: petId
+      in: path
+      description: ID of pet
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+  responses:
+    NotFound:
+      description: The specified resource was not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Unauthorized:
+      description: Unauthorized access
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  examples:
+    PetExample:
+      summary: Example pet
+      description: A sample pet object
+      value:
+        id: 1
+        name: Buddy
+        category:
+          id: 1
+          name: Dogs
+        photoUrls:
+          - https://example.com/buddy.jpg
+        tags:
+          - id: 1
+            name: friendly
+        status: available
+
+tags:
+  - name: pets
+    description: Operations about pets
+    externalDocs:
+      description: Find out more about pets
+      url: https://petstore.example.com/docs/pets
+  - name: users
+    description: Operations about users
+    externalDocs:
+      description: Find out more about users
+      url: https://petstore.example.com/docs/users
+
+externalDocs:
+  description: Find out more about Pet Store API
+  url: https://petstore.example.com/docs

@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-import '@angular/compiler'; // Required for JIT compilation of Angular dependencies
-import * as fs from 'fs';
-import * as path from 'path';
+import fs from 'fs';
+import path from 'path';
 import { analyzeSpec } from './index.js';
 
 function printUsage() {
   console.log('Usage: xapi-analyze <spec-file> [--format json|pretty]');
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
   if (args.length === 0) {
     printUsage();
@@ -24,26 +23,18 @@ function main() {
     process.exit(1);
   }
   const content = fs.readFileSync(fullPath, 'utf8');
-
-  const result = analyzeSpec(content);
+  const result = await analyzeSpec(content);
 
   if (format === 'json') {
     console.log(JSON.stringify(result, null, 2));
-    return;
-  }
-
-  console.log('Spec:', result.spec);
-  console.log('Diagnostics count:', result.diagnostics?.length ?? 0);
-  if (result.diagnostics?.length) {
-    for (const d of result.diagnostics) {
-      console.log('-', d);
+  } else {
+    console.log('Spec type:', result.specType);
+    console.log('Diagnostics count:', result.diagnostics.length);
+    for (const d of result.diagnostics) console.log('-', d.message, d.path ?? '');
+    if (result.uiModel) {
+      console.log('UI model keys:', Object.keys(result.uiModel));
     }
-  }
-  if (result.oas31?.uiModel) {
-    console.log('OpenAPI 3.1 UI model keys:', Object.keys(result.oas31.uiModel || {}));
   }
 }
 
 main();
-
-
