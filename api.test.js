@@ -1,6 +1,3 @@
-```javascript
-// api.test.js
-
 const request = require('supertest');
 
 const BASE_URL = process.env.BASE_URL || 'https://api.example.com/v1';
@@ -322,13 +319,3 @@ describe('Customers API', () => {
     });
   });
 });
-```
-**Notes:**
-- All authentication uses a Bearer token in the `Authorization` header, as is typical. Adjust if your API uses a different scheme.
-- Negative, boundary, and edge cases are included for each endpoint.
-- Integration test covers the full customer lifecycle.
-- The test file uses `supertest` for HTTP requests.
-- Replace `YOUR_API_KEY_PLACEHOLDER` with your actual API key in your environment.
-- You may need to adjust status code expectations based on your actual API implementation (some APIs may return 400 instead of 404 for invalid IDs, etc.).
-- For boundary cases like empty customer lists, you may need DB setup/teardown logic, which is commented out.
-- The test file is ready to use with Jest: `jest api.test.js`
