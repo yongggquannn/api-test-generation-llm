@@ -8,6 +8,11 @@ npm install
 npm run build
 ```
 
+## Run Test Cases
+```bash
+npm test
+```
+
 ## CLI
 ```bash
 xapi-analyze path/to/spec.yaml --format json

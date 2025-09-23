@@ -1,0 +1,8 @@
+openapi: 3.1.0
+# Missing required info field
+paths:
+  /test:
+    get:
+      responses:
+        '200':
+          description: Success
