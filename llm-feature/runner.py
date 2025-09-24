@@ -34,6 +34,7 @@ that thoroughly tests every endpoint and method. The Jest tests should:
 3. Include clear `describe` and `test` blocks.
 4. Use placeholders for secrets or base URL such as `process.env.BASE_URL`
    and `process.env.API_KEY` (do **not** include any real keys).
+5. Do not add quotations to the content that you generate
 
 OpenAPI specification:
 {openapi_spec}
