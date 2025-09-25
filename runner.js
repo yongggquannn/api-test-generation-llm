@@ -18,14 +18,15 @@ async function runTests() {
   console.log(`Failed: ${results.numFailedTests}`);
   console.log(`Total: ${results.numTotalTests}`);
 
+
   return results.testResults.map(test => ({
-    file: test.name,
-    status: test.status,
-    assertionResults: test.assertionResults.map(a => ({
-      title: a.title,
-      status: a.status,
-      failureMessages: a.failureMessages
-    }))
+    file: test.testFilePath,
+    status: test.testResults ? (test.testResults.some(t => t.status === 'failed') ? 'failed' : 'passed') : 'unknown',
+    assertionResults: test.testResults ? test.testResults.map(result => ({
+      title: result.fullName,
+      status: result.status,
+      failureMessages: result.failureMessages || []
+    })) : []
   }));
 }
 
