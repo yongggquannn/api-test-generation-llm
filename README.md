@@ -13,6 +13,11 @@ npm run build
 npm test
 ```
 
+## Run Jest Runner
+```bash
+node runner.js
+```
+
 ## CLI
 ```bash
 xapi-analyze path/to/spec.yaml --format json
