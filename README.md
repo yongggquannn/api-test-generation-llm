@@ -118,3 +118,87 @@ const petsPathDetails = getPathDetailsByPath(result.uiModel, '/pets');
 ## Examples
 
 See `example-usage.ts` and `detailed-path-example.ts` for comprehensive usage examples.
+
+
+## Procedure (Development procedure)
+
+We are following feature-based development. To find out more, click [here](https://circleci.com/blog/trunk-vs-feature-based-dev/). Below are the steps on following feature-based development:
+
+1. Check out a **new branch** and name it to what you intend to do, the branch
+   name should follow the convention here:
+   [link](https://www.conventionalcommits.org/en/v1.0.0/)
+
+   - Category should be one of the, but not limited to, the following:
+
+     - feat: for adding/ refactoring/ removing a feature
+     - fix: for fixing a bug
+     - chore: for refactoring
+     - doc: for readme updates
+
+   - Description should sum up the purpose of the branch. Should be short and
+     kebab-cased
+
+     - Example:
+
+       git checkout -b feat/your-feature-name
+
+   - Use one branch per fix/feature
+   - Each branch should be small enough, and revertable
+   - For branch names with fixes, you can include the clickup id inside, with the convention `fix/[feature-name]`. (E.g. `fix/event-page`)
+
+2. Commit your changes as you develop
+
+   - Please provide a git message that explains what changes have been made
+
+   - Example:
+
+     ```shell
+     git commit -m "feat: updates button link to announcement page"
+     ```
+
+3. Before pushing, make sure your branch is updated
+
+   - Pull from the development branch
+
+     ```shell
+     git checkout development
+     git pull
+     ```
+
+   - Merge from dev
+
+     ```shell
+     git checkout feat/your-feature-name
+     git merge development
+     ```
+
+4. Push the branch to the remote repo
+
+   - If this is the first time pushing the branch do:
+
+     ```shell
+     git push --set-upstream origin YOUR_BRANCH_NAME
+     ```
+
+   - For subsequent pushes, do:
+
+     ```shell
+     git push
+     ```
+
+     or
+
+     ```shell
+     git push origin YOUR_BRANCH_NAME
+     ```
+
+5. Make a pull request (PR) once your feature is ready for review
+
+   - Create a PR from _source_: YOUR*BRANCH_NAME to destination*: development branch
+
+   - Resolve merge conflicts, if any
+
+
+   - In the PR, add the following description for these questions:
+     - What does this PR do?
+     - Why are we doing this?
