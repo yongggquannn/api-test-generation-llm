@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>API Test Analytics Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+    table, th, td { border: 1px solid #ddd; padding: 8px; }
+    th { background: #f4f4f4; }
+  </style>
+</head>
+<body>
+  <h1>API Test Case Analytics</h1>
+  <canvas id="testChart" width="600" height="300"></canvas>
+  <h2>Detailed Test Results</h2>
+  <table>
+    <thead>
+      <tr><th>Category</th><th>Subcategory</th><th>Test Case</th><th>Status</th></tr>
+    </thead>
+    <tbody id="testTable"></tbody>
+  </table>
+  <script type="module" src="./dashboard.js"></script>
+</body>
+</html>
