@@ -24,9 +24,13 @@ npm run build
 ```bash
 # Analyze a spec file with pretty output
 node build/cli.js path/to/your-spec.yaml
+# If node command doesn't work, use npx as backup:
+npx build/cli.js path/to/your-spec.yaml
 
 # Analyze with JSON output
 node build/cli.js path/to/your-spec.yaml --format json
+# If node command doesn't work, use npx as backup:
+npx build/cli.js path/to/your-spec.yaml --format json
 
 # Try the sample file
 npm run analyze:sample
