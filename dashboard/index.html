@@ -1,26 +1,149 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="UTF-8">
   <title>API Test Analytics Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    body { font-family: Arial, sans-serif; padding: 20px; }
+    body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 20px; }
+    h1 { margin-bottom: 10px; }
+
+    /* Tabs */
+    .tablink { 
+      padding: 10px 20px; 
+      cursor: pointer; 
+      background-color: #ECEFF1; /* light gray for inactive */
+      border: none; 
+      border-radius: 5px 5px 0 0; 
+      margin-right: 2px; 
+      color: black; 
+    }
+
+    .tablink.active { 
+      background-color: #34568B; /* professional dark blue-gray for active */
+      color: white; 
+    }
+
+    .tabcontent { 
+      display: none; 
+      padding: 20px; 
+      background: white; 
+      border-radius: 0 10px 10px 10px; 
+      margin-bottom: 20px; 
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1); 
+      max-height: 80vh; 
+      overflow-y: auto; 
+    }
+
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 20px; }
+    .card { 
+      background: #fff; 
+      border-radius: 10px; 
+      padding: 20px; 
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1); 
+      text-align: center; 
+    }
+
     table { border-collapse: collapse; width: 100%; margin-top: 20px; }
     table, th, td { border: 1px solid #ddd; padding: 8px; }
-    th { background: #f4f4f4; }
+    th {
+      background: #1E3A5F; /* professional dark blue */
+      color: white;
+    }
+    tr:nth-child(even) { background-color: #FFFFFF; }
+    tr:nth-child(odd) { background-color: #F4F6F8; }
+    tr:hover { background-color: #DDE6F0; }
+
+    /* Filters */
+    .filters { margin-bottom: 10px; }
+    select, button { margin-left: 5px; padding: 5px; border-radius: 5px; border: 1px solid #ccc; }
+    button { background-color: #34568B; color: white; border: none; cursor: pointer; }
+    button:hover { background-color: #b1d2f3; } /* very light, soft hover */
+
   </style>
   <link rel="icon" href="data:,">
 </head>
 <body>
-  <h1>API Test Case Analytics</h1>
-  <canvas id="testChart" width="600" height="300"></canvas>
-  <h2>Detailed Test Results</h2>
-  <table>
-    <thead>
-      <tr><th>Category</th><th>Subcategory</th><th>Test Case</th><th>Status</th></tr>
-    </thead>
-    <tbody id="testTable"></tbody>
-  </table>
+  <h1>🚀 API Test Analytics Dashboard</h1>
+
+  <!-- Tabs -->
+  <div>
+    <button class="tablink active" onclick="openTab('Overview', this)">Overview</button>
+    <button class="tablink" onclick="openTab('TestMetrics', this)">Test Metrics</button>
+    <button class="tablink" onclick="openTab('LLMEval', this)">LLM Evaluation</button>
+    <button class="tablink" onclick="openTab('ModelComparison', this)">Model Comparison</button>
+  </div>
+
+  <!-- Overview -->
+  <div id="Overview" class="tabcontent" style="display:block;">
+    <div class="grid">
+      <div class="card"><h2>Accuracy</h2><p id="accuracyVal">--%</p></div>
+      <div class="card"><h2>Outcomes</h2>
+        <p>✅ Pass: <span id="passVal">0</span></p>
+        <p>❌ Fail: <span id="failVal">0</span></p>
+        <p>⏭ Skip: <span id="skipVal">0</span></p>
+      </div>
+      <div class="card"><h2>Coverage</h2><p id="coverageVal">0</p></div>
+      <div class="card"><h2>Performance Score</h2><p id="perfScore">--%</p></div>
+    </div>
+  </div>
+
+  <!-- Test Metrics -->
+  <div id="TestMetrics" class="tabcontent">
+    <h2>📊 Test Results by Category</h2>
+    <canvas id="testChart" width="600" height="300"></canvas>
+
+    <!-- Summary Cards -->
+    <div class="grid" id="summaryCards">
+      <div class="card"><h2>Passed</h2><p id="totalPassed">0</p></div>
+      <div class="card"><h2>Failed</h2><p id="totalFailed">0</p></div>
+      <div class="card"><h2>Skipped</h2><p id="totalSkipped">0</p></div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters">
+      Category:
+      <select id="categoryFilter"></select>
+      Status:
+      <select id="statusFilter">
+        <option value="All">All</option>
+        <option value="passed">Passed</option>
+        <option value="failed">Failed</option>
+        <option value="skipped">Skipped</option>
+      </select>
+      <button id="resetFilter">Reset</button>
+    </div>
+
+    <h2>Detailed Test Results</h2>
+    <table>
+      <thead>
+        <tr><th>Category</th><th>Subcategory</th><th>Test Case</th><th>Status</th></tr>
+      </thead>
+      <tbody id="testTable"></tbody>
+    </table>
+  </div>
+
+  <!-- LLM Evaluation -->
+  <div id="LLMEval" class="tabcontent">
+    <h2>🤖 LLM Evaluation Metrics</h2>
+    <canvas id="llmRadarChart" width="400" height="400"></canvas>
+  </div>
+
+  <!-- Model Comparison -->
+  <div id="ModelComparison" class="tabcontent">
+    <h2>🔀 Multi-Model Comparison</h2>
+    <canvas id="modelCompareChart" width="600" height="300"></canvas>
+    <p style="color: gray;">(Placeholder — future support for multiple evaluator models)</p>
+  </div>
+
   <script src="./dashboard.js"></script>
+  <script>
+    function openTab(tabName, element) {
+      document.querySelectorAll('.tabcontent').forEach(c => c.style.display='none');
+      document.getElementById(tabName).style.display = 'block';
+      document.querySelectorAll('.tablink').forEach(b => b.classList.remove('active'));
+      element.classList.add('active');
+    }
+  </script>
 </body>
 </html>
