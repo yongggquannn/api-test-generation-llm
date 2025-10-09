@@ -11,6 +11,8 @@
     "build": "tsc -p tsconfig.api.json",
     "start": "npm run build && node build/cli.js",
     "test": "jest",
+    "serve": "vite",
+    "dev": "next dev",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "test:debug": "node --inspect-brk node_modules/.bin/jest --runInBand",
