@@ -20,7 +20,7 @@ function createWindow() {
     mainWindow.loadURL('http://localhost:4200');
     mainWindow.webContents.openDevTools();
   } else {
-    mainWindow.loadFile(path.join(__dirname, 'dist/browser/index.html'));
+    mainWindow.loadFile(path.join(__dirname, 'dist/angular-app/browser/index.html'));
   }
 
   mainWindow.on('closed', () => {
