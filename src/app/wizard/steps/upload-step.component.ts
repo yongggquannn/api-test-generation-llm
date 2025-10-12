@@ -21,7 +21,9 @@ import { CommonModule } from '@angular/common';
           Select a JSON or YAML file containing your test configuration
         </p>
 
+        <!-- Show dropzone when no file is uploaded -->
         <div
+          *ngIf="!uploadedFileName()"
           class="dropzone"
           (dragover)="onDragOver($event)"
           (dragleave)="isDragging.set(false)"
@@ -93,6 +95,91 @@ import { CommonModule } from '@angular/common';
             </svg>
             Choose File
           </button>
+
+          <input
+            #fileInput
+            type="file"
+            accept=".json,.yaml,.yml,application/json,text/yaml"
+            (change)="onFile($event)"
+            hidden
+          />
+        </div>
+
+        <!-- Show uploaded file status -->
+        <div *ngIf="uploadedFileName()" class="uploaded-file-container">
+          <div class="uploaded-file-card" [class.error]="hasError()">
+            <div class="file-info">
+              <div class="file-icon-large">
+                <svg
+                  width="40"
+                  height="40"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                  ></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
+              </div>
+              <div class="file-details">
+                <div class="file-name">{{ uploadedFileName() }}</div>
+                <div class="file-status" [class.error-status]="hasError()">
+                  <svg
+                    *ngIf="!hasError()"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                  >
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  <svg
+                    *ngIf="hasError()"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                  >
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                  </svg>
+                  {{
+                    hasError()
+                      ? 'Error parsing file'
+                      : 'File uploaded successfully'
+                  }}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="change-file-btn"
+              (click)="fileInput.click()"
+              title="Change file"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              Change File
+            </button>
+          </div>
 
           <input
             #fileInput
@@ -231,6 +318,99 @@ import { CommonModule } from '@angular/common';
         flex-shrink: 0;
       }
 
+      /* Uploaded File Styles */
+      .uploaded-file-container {
+        margin-bottom: 16px;
+      }
+
+      .uploaded-file-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 20px;
+        border-radius: 12px;
+        border: 2px solid #10b981;
+        background: #f0fdf4;
+        transition: all 0.2s ease;
+      }
+
+      .uploaded-file-card.error {
+        border-color: #ef4444;
+        background: #fef2f2;
+      }
+
+      .file-info {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex: 1;
+        min-width: 0;
+      }
+
+      .file-icon-large {
+        flex-shrink: 0;
+        color: #10b981;
+      }
+
+      .uploaded-file-card.error .file-icon-large {
+        color: #ef4444;
+      }
+
+      .file-details {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .file-name {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 4px;
+        word-break: break-word;
+      }
+
+      .file-status {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.875rem;
+        color: #059669;
+        font-weight: 500;
+      }
+
+      .file-status.error-status {
+        color: #dc2626;
+      }
+
+      .file-status svg {
+        flex-shrink: 0;
+      }
+
+      .change-file-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 20px;
+        border-radius: 8px;
+        border: 1px solid #d1d5db;
+        background: #ffffff;
+        color: #374151;
+        font-size: 0.9rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        flex-shrink: 0;
+      }
+
+      .change-file-btn:hover {
+        background: #f9fafb;
+        border-color: #9ca3af;
+      }
+
+      .change-file-btn svg {
+        flex-shrink: 0;
+      }
+
       .message {
         margin-top: 16px;
         padding: 12px 16px;
@@ -280,6 +460,7 @@ export class UploadStepComponent {
   isDragging = signal(false);
   message = signal<string | null>(null);
   hasError = signal(false);
+  uploadedFileName = signal<string | null>(null);
 
   constructor(private state: WizardStateService, private router: Router) {}
 
@@ -320,6 +501,7 @@ export class UploadStepComponent {
 
     this.state.setUpload({ rawText: text, asJson: parsed, errors });
     this.hasError.set(errors.length > 0);
+    this.uploadedFileName.set(file.name);
     this.message.set(errors.length ? errors[0] : `✓ Loaded ${file.name}`);
   }
 
