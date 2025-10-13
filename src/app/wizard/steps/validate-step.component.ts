@@ -509,7 +509,10 @@ export class ValidateStepComponent {
     const hasConfig = !!config;
     const hasRequiredFields =
       config &&
-      (config.endpoints || config.paths || config.version || config.info);
+      config.endpoints &&
+      config.paths &&
+      config.version &&
+      config.info;
     checks.push({
       label: 'Schema Validation',
       status: hasRequiredFields ? 'passed' : 'failed',
