@@ -42,16 +42,14 @@ interface ConfigSummary {
         </div>
         <div class="status-content">
           <h3 class="status-title">
-            {{
-              valid() ? 'File Successfully Parsed' : 'File Validation Failed'
-            }}
+            {{ valid() ? 'File Successfully Parsed' : 'Validation Failed' }}
           </h3>
           <p class="status-message">
             {{
               valid()
                 ? fileInfo().fileName +
                   ' has been validated and is ready for test generation'
-                : 'Please review the errors below and upload a corrected configuration file'
+                : getFailureMessage()
             }}
           </p>
         </div>
@@ -145,7 +143,16 @@ interface ConfigSummary {
       <!-- Action Buttons -->
       <div class="action-buttons">
         <button class="btn btn-secondary" (click)="back()">← Back</button>
-        <button class="btn btn-primary" (click)="next()" [disabled]="!valid()">
+        <button
+          class="btn btn-primary"
+          (click)="next()"
+          [disabled]="!valid()"
+          [title]="
+            !valid()
+              ? 'Fix validation errors before proceeding'
+              : 'Generate test cases'
+          "
+        >
           Generate Tests →
         </button>
       </div>
@@ -416,23 +423,30 @@ interface ConfigSummary {
       }
 
       .btn-primary {
-        background: #2563eb;
-        color: white;
+        padding: 10px 24px;
+        border-radius: 8px;
+        border: none;
+        background: #6366f1;
+        color: #ffffff;
+        font-size: 1rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.2s ease;
       }
 
       .btn-primary:hover:not(:disabled) {
-        background: #1d4ed8;
+        background: #4f46e5;
       }
 
       .btn-primary:disabled {
-        background: #9ca3af;
+        opacity: 0.5;
         cursor: not-allowed;
       }
     `,
   ],
 })
 export class ValidateStepComponent {
-  valid = computed(() => this.state.isValid());
+  valid = computed(() => this.state.canGenerate());
 
   // Get upload data from state
   private uploadData = computed(() => this.state.getUpload());
@@ -507,19 +521,24 @@ export class ValidateStepComponent {
 
     // Schema Validation
     const hasConfig = !!config;
-    const hasRequiredFields =
+    const hasEndpoints = config && (config.endpoints || config.paths);
+    const hasVersion =
       config &&
-      config.endpoints &&
-      config.paths &&
-      config.version &&
-      config.info;
+      (config.version ||
+        config.info?.version ||
+        config.openapi ||
+        config.swagger);
+    const hasRequiredFields = hasEndpoints && hasVersion;
+
     checks.push({
       label: 'Schema Validation',
       status: hasRequiredFields ? 'passed' : 'failed',
       description: hasRequiredFields
         ? 'All required fields present'
         : hasConfig
-        ? 'Missing required fields (endpoints, paths, or version)'
+        ? !hasEndpoints
+          ? 'Missing endpoints or paths field'
+          : 'Missing version field'
         : 'No valid configuration found',
     });
 
@@ -581,5 +600,17 @@ export class ValidateStepComponent {
     if (this.valid()) {
       this.router.navigate(['generate']);
     }
+  }
+
+  getFailureMessage(): string {
+    const checks = this.validationChecks();
+    const failedChecks = checks.filter((c) => c.status === 'failed');
+
+    if (failedChecks.length === 0) {
+      return 'Please review the validation results below';
+    }
+
+    const failedNames = failedChecks.map((c) => c.label).join(', ');
+    return `Failed: ${failedNames}. Please fix these issues before generating tests.`;
   }
 }
