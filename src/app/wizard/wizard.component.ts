@@ -14,6 +14,15 @@ import { filter } from 'rxjs/operators';
   imports: [CommonModule, RouterLink, RouterOutlet],
   template: `
     <div class="wizard">
+      <!-- Header Section -->
+      <div class="wizard-header">
+        <h2 class="wizard-title">Test Case Generator &amp; Runner</h2>
+        <p class="wizard-subtitle">
+          Upload, validate, generate, and execute test cases with comprehensive
+          reporting
+        </p>
+      </div>
+
       <!-- Progress Steps -->
       <div class="steps-container">
         <!-- Step 1 -->
@@ -110,13 +119,39 @@ import { filter } from 'rxjs/operators';
       .wizard {
         min-height: 100vh;
         background: #f9fafb;
+        justify-content: center;
+        margin: 0;
+        padding: 0;
+      }
+
+      .wizard-header {
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto;
+        padding: 1rem 0;
+      }
+
+      .wizard-title {
+        font-size: 1.75rem;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 0.5rem;
+      }
+
+      .wizard-subtitle {
+        font-size: 1rem;
+        color: #6b7280;
+        margin-bottom: 1rem;
       }
 
       .steps-container {
         display: flex;
         align-items: flex-start;
         justify-content: center;
-        padding: 48px 20px 32px;
+        padding: 32px 20px;
         background: #ffffff;
         border-bottom: 1px solid #e5e7eb;
         gap: 0;
@@ -186,6 +221,7 @@ import { filter } from 'rxjs/operators';
         color: #111827;
         white-space: nowrap;
       }
+
       .step-description {
         font-size: 0.8rem;
         color: #9ca3af;
@@ -213,10 +249,20 @@ import { filter } from 'rxjs/operators';
       }
 
       @media (max-width: 768px) {
+        .wizard-header {
+          text-align: center;
+        }
+
+        .wizard-title {
+          font-size: 1.5rem;
+        }
+        .wizard-subtitle {
+          font-size: 0.9rem;
+        }
         .steps-container {
           overflow-x: auto;
           justify-content: flex-start;
-          padding: 32px 16px 24px;
+          padding: 24px 16px;
         }
         .step-connector {
           width: 60px;
@@ -243,7 +289,6 @@ export class WizardComponent {
   currentStep = 1;
 
   constructor(private router: Router) {
-    // Listen to route changes to update the current step
     this.router.events
       .pipe(
         filter(
@@ -254,7 +299,6 @@ export class WizardComponent {
         this.updateCurrentStep(event.url);
       });
 
-    // Set initial step based on current URL
     this.updateCurrentStep(this.router.url);
   }
 
@@ -271,7 +315,6 @@ export class WizardComponent {
   }
 
   canAccessStep(stepNumber: number): boolean {
-    // Can only access steps <= currentStep
     return stepNumber <= this.currentStep;
   }
 }
