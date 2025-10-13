@@ -36,38 +36,58 @@ import { CommonModule } from '@angular/common';
           aria-label="Upload area. Click or drop a file."
         >
           <div class="file-icons">
+            <!-- JSON Icon with {} -->
             <svg
-              class="file-icon"
+              class="file-icon json-icon"
               width="48"
               height="48"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="1.5"
             >
               <path
                 d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
               ></path>
               <polyline points="14 2 14 8 20 8"></polyline>
-              <path d="M12 18v-6"></path>
-              <path d="m9 15 3 3 3-3"></path>
+              <text
+                x="12"
+                y="16"
+                text-anchor="middle"
+                font-size="8"
+                font-weight="50"
+                fill="currentColor"
+                font-family="system-ui, -apple-system, sans-serif"
+              >
+                {{ '{ }' }}
+              </text>
             </svg>
+
+            <!-- YAML Icon with <> -->
             <svg
-              class="file-icon"
+              class="file-icon yaml-icon"
               width="48"
               height="48"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="1.5"
             >
               <path
                 d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
               ></path>
               <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-              <polyline points="10 9 9 9 8 9"></polyline>
+              <text
+                x="12"
+                y="16"
+                text-anchor="middle"
+                font-size="8"
+                font-weight="50"
+                fill="currentColor"
+                font-family="system-ui, -apple-system, sans-serif"
+              >
+                {{ '< >' }}
+              </text>
             </svg>
           </div>
 
@@ -109,19 +129,63 @@ import { CommonModule } from '@angular/common';
         <div *ngIf="uploadedFileName()" class="uploaded-file-container">
           <div class="uploaded-file-card" [class.error]="hasError()">
             <div class="file-info">
-              <div class="file-icon-large">
+              <div
+                class="file-icon-large"
+                [class.json-type]="fileType() === 'json'"
+                [class.yaml-type]="fileType() === 'yaml'"
+              >
+                <!-- JSON Icon with {} -->
                 <svg
+                  *ngIf="fileType() === 'json'"
                   width="40"
                   height="40"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  stroke-width="2"
+                  stroke-width="1.5"
                 >
                   <path
                     d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
                   ></path>
                   <polyline points="14 2 14 8 20 8"></polyline>
+                  <text
+                    x="12"
+                    y="16"
+                    text-anchor="middle"
+                    font-size="7"
+                    font-weight="50"
+                    fill="currentColor"
+                    font-family="system-ui, -apple-system, sans-serif"
+                  >
+                    {{ '{ }' }}
+                  </text>
+                </svg>
+
+                <!-- YAML Icon with <> -->
+                <svg
+                  *ngIf="fileType() === 'yaml'"
+                  width="40"
+                  height="40"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                >
+                  <path
+                    d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                  ></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <text
+                    x="12"
+                    y="16"
+                    text-anchor="middle"
+                    font-size="7"
+                    font-weight="50"
+                    fill="currentColor"
+                    font-family="system-ui, -apple-system, sans-serif"
+                  >
+                    {{ '< >' }}
+                  </text>
                 </svg>
               </div>
               <div class="file-details">
@@ -280,6 +344,15 @@ import { CommonModule } from '@angular/common';
 
       .file-icon {
         color: #9ca3af;
+        transition: color 0.2s ease;
+      }
+
+      .json-icon {
+        color: #f59e0b;
+      }
+
+      .yaml-icon {
+        color: #8b5cf6;
       }
 
       .dropzone-text {
@@ -350,6 +423,14 @@ import { CommonModule } from '@angular/common';
       .file-icon-large {
         flex-shrink: 0;
         color: #10b981;
+      }
+
+      .file-icon-large.json-type {
+        color: #f59e0b;
+      }
+
+      .file-icon-large.yaml-type {
+        color: #8b5cf6;
       }
 
       .uploaded-file-card.error .file-icon-large {
@@ -461,6 +542,7 @@ export class UploadStepComponent {
   message = signal<string | null>(null);
   hasError = signal(false);
   uploadedFileName = signal<string | null>(null);
+  fileType = signal<'json' | 'yaml' | null>(null);
 
   constructor(private state: WizardStateService, private router: Router) {}
 
@@ -492,14 +574,24 @@ export class UploadStepComponent {
     const errors: string[] = [];
     let parsed: any = null;
 
+    // Determine file type
+    const isYaml = /\.(ya?ml)$/i.test(file.name);
+    this.fileType.set(isYaml ? 'yaml' : 'json');
+
     try {
-      if (/\.(ya?ml)$/i.test(file.name)) parsed = yaml.load(text);
+      if (isYaml) parsed = yaml.load(text);
       else parsed = JSON.parse(text);
     } catch (e: any) {
       errors.push(`Parse error: ${e?.message ?? 'Unknown'}`);
     }
 
-    this.state.setUpload({ rawText: text, asJson: parsed, errors });
+    this.state.setUpload({
+      rawText: text,
+      asJson: parsed,
+      errors,
+      fileName: file.name,
+    });
+
     this.hasError.set(errors.length > 0);
     this.uploadedFileName.set(file.name);
     this.message.set(errors.length ? errors[0] : `✓ Loaded ${file.name}`);
