@@ -1,0 +1,18 @@
+{
+  "testSuite": "user-api-tests",
+  "apiVersion": "v1",
+  "type": "TestSuite",
+  "endpoints": [
+    {
+      "path": "/api/users",
+      "method": "GET"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "statusCode",
+      "type": "equals",
+      "expected": 200
+    }
+  ]
+}
