@@ -34,7 +34,9 @@ export class WizardStateService {
     const hasParseErrors = payload.errors.length > 0;
     const analyserValidation = payload.analyserValidation;
     const analyserPassed =
-      analyserValidation?.success === true && !analyserValidation.diagnostics;
+      analyserValidation?.success === true &&
+      (!analyserValidation.diagnostics ||
+        analyserValidation.diagnostics.length === 0);
 
     // Only can generate if no parse errors AND CLI validation passed
     this.canGenerate.set(!hasParseErrors && analyserPassed);
