@@ -58,9 +58,7 @@ export class DashboardStepComponent {
   cases = computed(() => this.state.generatedCases() ?? []);
   constructor(private state: WizardStateService, private router: Router) {}
   restart() {
-    this.state.uploaded.set(null);
-    this.state.isValid.set(false);
-    this.state.generatedCases.set(null);
-    this.router.navigate(['upload']);
+    this.state.clearState();
+    this.router.navigate([''], { queryParams: { step: 'upload' } });
   }
 }

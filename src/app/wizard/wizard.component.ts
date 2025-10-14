@@ -32,7 +32,8 @@ import { filter } from 'rxjs/operators';
           [class.completed]="currentStep > 1"
         >
           <a
-            [routerLink]="canAccessStep(1) ? 'upload' : null"
+            [routerLink]="canAccessStep(1) ? [''] : null"
+            [queryParams]="{ step: 'upload' }"
             [class.disabled]="!canAccessStep(1)"
             class="step-link"
           >
@@ -53,7 +54,8 @@ import { filter } from 'rxjs/operators';
           [class.completed]="currentStep > 2"
         >
           <a
-            [routerLink]="canAccessStep(2) ? 'validate' : null"
+            [routerLink]="canAccessStep(2) ? [''] : null"
+            [queryParams]="{ step: 'validate' }"
             [class.disabled]="!canAccessStep(2)"
             class="step-link"
           >
@@ -74,7 +76,8 @@ import { filter } from 'rxjs/operators';
           [class.completed]="currentStep > 3"
         >
           <a
-            [routerLink]="canAccessStep(3) ? 'generate' : null"
+            [routerLink]="canAccessStep(3) ? [''] : null"
+            [queryParams]="{ step: 'generate' }"
             [class.disabled]="!canAccessStep(3)"
             class="step-link"
           >
@@ -95,7 +98,8 @@ import { filter } from 'rxjs/operators';
           [class.completed]="currentStep > 4"
         >
           <a
-            [routerLink]="canAccessStep(4) ? 'dashboard' : null"
+            [routerLink]="canAccessStep(4) ? [''] : null"
+            [queryParams]="{ step: 'dashboard' }"
             [class.disabled]="!canAccessStep(4)"
             class="step-link"
           >

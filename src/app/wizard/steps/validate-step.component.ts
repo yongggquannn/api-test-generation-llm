@@ -529,7 +529,8 @@ export class ValidateStepComponent {
       checks.push({
         label: 'Schema Validation',
         status: 'failed',
-        description: 'CLI validation not available. Please ensure the app is running in Electron.',
+        description:
+          'CLI validation not available. Please ensure the app is running in Electron.',
       });
     } else if (analyserValidation?.error) {
       checks.push({
@@ -545,7 +546,7 @@ export class ValidateStepComponent {
       });
     } else if (hasCliErrors) {
       // Show all diagnostic errors
-      const errorMessages = cliDiagnostics.map(d => d.message).join('; ');
+      const errorMessages = cliDiagnostics.map((d) => d.message).join('; ');
       checks.push({
         label: 'Schema Validation',
         status: 'failed',
@@ -555,7 +556,9 @@ export class ValidateStepComponent {
       checks.push({
         label: 'Schema Validation',
         status: 'passed',
-        description: `Valid ${analyserValidation?.specType || 'spec'} - all required fields present`,
+        description: `Valid ${
+          analyserValidation?.specType || 'spec'
+        } - all required fields present`,
       });
     } else {
       checks.push({
@@ -605,12 +608,12 @@ export class ValidateStepComponent {
   constructor(private state: WizardStateService, private router: Router) {}
 
   back() {
-    this.router.navigate(['upload']);
+    this.router.navigate([''], { queryParams: { step: 'upload' } });
   }
 
   next() {
     if (this.valid()) {
-      this.router.navigate(['generate']);
+      this.router.navigate([''], { queryParams: { step: 'generate' } });
     }
   }
 

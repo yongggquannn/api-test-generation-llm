@@ -607,7 +607,9 @@ export class UploadStepComponent {
         };
       }
     } else if (errors.length === 0) {
-      console.warn('electronAPI not available - running without CLI validation');
+      console.warn(
+        'electronAPI not available - running without CLI validation'
+      );
     }
 
     this.state.setUpload({
@@ -628,6 +630,6 @@ export class UploadStepComponent {
   }
 
   next() {
-    this.router.navigate(['validate']);
+    this.router.navigate([''], { queryParams: { step: 'validate' } });
   }
 }

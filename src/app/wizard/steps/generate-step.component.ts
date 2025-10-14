@@ -17,7 +17,7 @@ export class GenerateStepComponent {
     effect(() => {
       const cfg = this.state.uploaded();
       if (!cfg?.asJson) {
-        this.router.navigate(['upload']);
+        this.router.navigate([''], { queryParams: { step: 'upload' } });
         return;
       }
       const cases = Array.isArray(cfg.asJson)
@@ -34,7 +34,7 @@ export class GenerateStepComponent {
               value: (cfg.asJson as any)[k],
             }));
       this.state.generatedCases.set(cases);
-      setTimeout(() => this.router.navigate(['dashboard']), 400);
+      setTimeout(() => this.router.navigate([''], { queryParams: { step: 'dashboard' } }), 400);
     });
   }
 }
