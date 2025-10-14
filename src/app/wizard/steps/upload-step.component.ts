@@ -585,11 +585,29 @@ export class UploadStepComponent {
       errors.push(`Parse error: ${e?.message ?? 'Unknown'}`);
     }
 
+    // Run CLI validation if file parsed successfully
+    let analyserValidation;
+    if (errors.length === 0 && window.electronAPI) {
+      try {
+        analyserValidation = await window.electronAPI.validateSpec(text);
+        console.log('CLI validation result:', analyserValidation);
+      } catch (e: any) {
+        console.error('CLI validation error:', e);
+        analyserValidation = {
+          success: false,
+          error: `Validation error: ${e?.message ?? 'Unknown'}`,
+        };
+      }
+    } else if (errors.length === 0) {
+      console.warn('electronAPI not available - running without CLI validation');
+    }
+
     this.state.setUpload({
       rawText: text,
       asJson: parsed,
       errors,
       fileName: file.name,
+      analyserValidation,
     });
 
     this.hasError.set(errors.length > 0);

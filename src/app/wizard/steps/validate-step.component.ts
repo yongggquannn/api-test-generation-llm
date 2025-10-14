@@ -508,6 +508,7 @@ export class ValidateStepComponent {
     const data = this.uploadData();
     const config = data?.asJson;
     const errors = data?.errors || [];
+    const analyserValidation = data?.analyserValidation;
 
     const checks: ValidationCheck[] = [];
 
@@ -519,28 +520,50 @@ export class ValidateStepComponent {
       description: hasParseErrors ? errors[0] : 'Valid JSON/YAML structure',
     });
 
-    // Schema Validation
-    const hasConfig = !!config;
-    const hasEndpoints = config && (config.endpoints || config.paths);
-    const hasVersion =
-      config &&
-      (config.version ||
-        config.info?.version ||
-        config.openapi ||
-        config.swagger);
-    const hasRequiredFields = hasEndpoints && hasVersion;
+    // Schema Validation - Use CLI diagnostics
+    const cliDiagnostics = analyserValidation?.diagnostics || [];
+    const hasCliErrors = cliDiagnostics.length > 0;
+    const cliSuccess = analyserValidation?.success === true;
 
-    checks.push({
-      label: 'Schema Validation',
-      status: hasRequiredFields ? 'passed' : 'failed',
-      description: hasRequiredFields
-        ? 'All required fields present'
-        : hasConfig
-        ? !hasEndpoints
-          ? 'Missing endpoints or paths field'
-          : 'Missing version field'
-        : 'No valid configuration found',
-    });
+    if (!analyserValidation && !hasParseErrors) {
+      checks.push({
+        label: 'Schema Validation',
+        status: 'failed',
+        description: 'CLI validation not available. Please ensure the app is running in Electron.',
+      });
+    } else if (analyserValidation?.error) {
+      checks.push({
+        label: 'Schema Validation',
+        status: 'failed',
+        description: analyserValidation.error,
+      });
+    } else if (!cliSuccess && !hasCliErrors) {
+      checks.push({
+        label: 'Schema Validation',
+        status: 'failed',
+        description: 'Validation failed - no specific error details available',
+      });
+    } else if (hasCliErrors) {
+      // Show all diagnostic errors
+      const errorMessages = cliDiagnostics.map(d => d.message).join('; ');
+      checks.push({
+        label: 'Schema Validation',
+        status: 'failed',
+        description: errorMessages,
+      });
+    } else if (cliSuccess) {
+      checks.push({
+        label: 'Schema Validation',
+        status: 'passed',
+        description: `Valid ${analyserValidation?.specType || 'spec'} - all required fields present`,
+      });
+    } else {
+      checks.push({
+        label: 'Schema Validation',
+        status: 'failed',
+        description: 'Unknown validation state',
+      });
+    }
 
     // Endpoint Configuration
     const endpointCount = config?.paths
@@ -577,17 +600,6 @@ export class ValidateStepComponent {
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
-  }
-
-  private guessFileName(rawText?: string): string {
-    if (!rawText) return 'uploaded-file';
-
-    // Try to detect if it's JSON or YAML
-    const trimmed = rawText.trim();
-    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-      return 'config.json';
-    }
-    return 'config.yaml';
   }
 
   constructor(private state: WizardStateService, private router: Router) {}

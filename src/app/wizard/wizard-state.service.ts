@@ -1,10 +1,20 @@
 import { Injectable, signal } from '@angular/core';
 
+export type ValidationDiagnostic = {
+  message: string;
+};
+
 export type UploadedConfig = {
   rawText: string;
   asJson: any | null;
   errors: string[];
-  fileName?: string; // Optional: store the filename
+  fileName?: string;
+  analyserValidation?: {
+    success: boolean;
+    specType?: string;
+    diagnostics?: ValidationDiagnostic[];
+    error?: string;
+  };
 };
 
 @Injectable({ providedIn: 'root' })
@@ -20,27 +30,14 @@ export class WizardStateService {
     // Can proceed to validation step if ANY file was uploaded (even with parse errors)
     this.isValid.set(true); // Always allow going to step 2 if file uploaded
 
-    // Can generate tests only if all validations pass
+    // Can generate tests only if CLI validation passes with no diagnostics
     const hasParseErrors = payload.errors.length > 0;
-    const hasParsedData = !!payload.asJson;
-    const config = payload.asJson;
-    const hasEndpoints = config && (config.endpoints || config.paths);
-    const hasVersion =
-      config &&
-      (config.version ||
-        config.info?.version ||
-        config.openapi ||
-        config.swagger);
-    const hasRequiredFields = hasEndpoints && hasVersion;
-    const hasValidEndpoints =
-      config &&
-      ((config.endpoints && config.endpoints.length > 0) ||
-        (config.paths && Object.keys(config.paths).length > 0));
+    const analyserValidation = payload.analyserValidation;
+    const analyserPassed =
+      analyserValidation?.success === true && !analyserValidation.diagnostics;
 
-    // Only can generate if no errors AND has all required fields AND has endpoints
-    this.canGenerate.set(
-      !hasParseErrors && hasParsedData && hasRequiredFields && hasValidEndpoints
-    );
+    // Only can generate if no parse errors AND CLI validation passed
+    this.canGenerate.set(!hasParseErrors && analyserPassed);
 
     // Clear generated cases when new file is uploaded
     this.generatedCases.set(null);

@@ -1,5 +1,6 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
+const { analyzeSpec } = require('./build/index.js');
 
 let mainWindow;
 
@@ -30,6 +31,27 @@ function createWindow() {
 
 app.whenReady().then(() => {
   createWindow();
+
+  // IPC handler for spec validation
+  ipcMain.handle('validate-spec', async (_event, content) => {
+    try {
+      const result = await analyzeSpec(content);
+      const response = {
+        success: true,
+        specType: result.specType,
+        diagnostics: result.diagnostics,
+        uiModel: result.uiModel,
+        raw: result.raw
+      };
+      return response;
+    } catch (error) {
+      console.error('Validation error:', error);
+      return {
+        success: false,
+        error: error?.message
+      };
+    }
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
