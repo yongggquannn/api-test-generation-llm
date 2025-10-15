@@ -46,14 +46,13 @@
     "@angular/platform-browser-dynamic": "^17.3.0",
     "@angular/router": "^17.3.0",
     "@apidevtools/openapi-schemas": "^2.1.0",
+    "@azure/storage-blob": "^12.28.0",
     "ajv": "^8.12.0",
     "ajv-formats": "^2.1.1",
     "dotenv": "^17.2.3",
     "js-yaml": "^4.1.0",
     "openai": "^5.23.2",
-    "rxjs": "~7.8.0",
-    "tslib": "^2.3.0",
-    "zone.js": "~0.14.3"
+    "uuid": "^8.3.2"
   },
   "devDependencies": {
     "@angular-devkit/build-angular": "^17.3.17",
