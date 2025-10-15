@@ -8,6 +8,37 @@ npm install
 npm run build
 ```
 
+## Running the Angular Application
+
+### Development Mode (Web Browser)
+Run the Angular app in development mode with live reload:
+```bash
+npm run ng:serve
+```
+The application will be available at `http://localhost:4200/`
+
+### Production Build (Angular Only)
+Build the Angular app for production:
+```bash
+npm run ng:build
+```
+The build artifacts will be stored in the `dist/angular-app/` directory.
+
+### Watch Mode (Development)
+Build the Angular app in watch mode for continuous compilation:
+```bash
+npm run ng:watch
+```
+
+### Electron Desktop Application
+Build and run the Angular app as an Electron desktop application:
+```bash
+npm run ng:start
+```
+This command will:
+1. Build the Angular app with base href set to `./`
+2. Launch the Electron desktop application
+
 ## Run Test Cases
 ```bash
 npm test
