@@ -126,14 +126,35 @@
   <!-- LLM Evaluation -->
   <div id="LLMEval" class="tabcontent">
     <h2>🤖 LLM Evaluation Metrics</h2>
-    <canvas id="llmRadarChart" width="400" height="400"></canvas>
+    <p class="tab-description">
+      Evaluate each model’s performance across multiple qualitative metrics.  
+      Switch between models or view an aggregated combined score.
+    </p>
+
+    <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+      <label for="llmModelSelect" style="font-weight:bold;">Select Model:</label>
+      <select id="llmModelSelect" style="padding:6px 10px; border-radius:5px; border:1px solid #ccc;"></select>
+
+      <label style="display: flex; align-items: center; gap: 5px;">
+        <input type="checkbox" id="llmViewToggle">
+        Show Combined View
+      </label>
+    </div>
+
+    <div style="max-width: 700px; margin:auto;">
+      <canvas id="llmRadarChart" width="400" height="400"></canvas>
+    </div>
+
+    <div style="margin-top: 25px; text-align:center; font-size:14px; color:#666;">
+      Metrics: Helpfulness, Alignment, Safety, Factual Accuracy, Robustness, Completeness.
+    </div>
   </div>
 
   <!-- Model Comparison -->
   <div id="ModelComparison" class="tabcontent">
     <h2>🔀 Multi-Model Comparison</h2>
     <canvas id="modelCompareChart" width="600" height="300"></canvas>
-    <p style="color: gray;">(Placeholder — future support for multiple evaluator models)</p>
+    <p style="color: gray;">Compare performance and evaluation scores across models.</p>
   </div>
 
   <script src="./dashboard.js"></script>
@@ -147,3 +168,4 @@
   </script>
 </body>
 </html>
+

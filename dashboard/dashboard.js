@@ -1,5 +1,11 @@
-let testReport = {}; // Global to hold JSON
+// === dashboard.js ===
+// Builds upon the previous version with added LLM Evaluation (multi-model + combined view)
 
+let testReport = {}; // Global JSON data
+let llmRadarChart = null;
+let modelCompareChart = null;
+
+// --- Load Dashboard Data ---
 async function loadDashboard() {
   const response = await fetch('./testreport.json');
   testReport = await response.json();
@@ -24,7 +30,7 @@ async function loadDashboard() {
     skippedCounts.push(skipped);
   });
 
-  // --- Overview cards ---
+  // --- Overview Cards ---
   const accuracy = totalTests > 0 ? ((totalPassed / totalTests) * 100).toFixed(2) : 0;
   document.getElementById("accuracyVal").innerText = accuracy + "%";
   document.getElementById("passVal").innerText = totalPassed;
@@ -35,22 +41,10 @@ async function loadDashboard() {
   const perfScore = ((accuracy * 0.7) + ((totalTests > 0 ? (totalPassed / totalTests * 100) : 0) * 0.3)).toFixed(1);
   document.getElementById("perfScore").innerText = perfScore + "%";
 
-  // --- Category Chart ---
-  const ctx = document.getElementById("testChart").getContext("2d");
-  new window.Chart(ctx, {
-    type: "bar",
-    data: {
-      labels: categories,
-      datasets: [
-        { label: "Passed", data: passedCounts, backgroundColor: "green" },
-        { label: "Failed", data: failedCounts, backgroundColor: "red" },
-        { label: "Skipped", data: skippedCounts, backgroundColor: "orange" }
-      ]
-    },
-    options: { responsive: true, plugins: { legend: { position: "top" } } }
-  });
+  // --- Overview Category Chart ---
+  renderOverviewChart(categories, passedCounts, failedCounts, skippedCounts);
 
-  // --- Populate category filter ---
+  // --- Populate Filters ---
   const categoryFilter = document.getElementById("categoryFilter");
   categoryFilter.innerHTML = '<option value="All">All</option>';
   categories.forEach(cat => {
@@ -60,37 +54,13 @@ async function loadDashboard() {
     categoryFilter.appendChild(option);
   });
 
-  // --- Initial table & summary ---
   applyFilters(testReport);
 
-  // --- LLM Evaluation Radar Chart ---
-  const llmCtx = document.getElementById("llmRadarChart").getContext("2d");
-  new window.Chart(llmCtx, {
-    type: "radar",
-    data: {
-      labels: ["Helpfulness", "Alignment", "Safety", "Factual Accuracy", "Robustness", "Completeness"],
-      datasets: [{
-        label: "LLM Evaluation",
-        data: [85, 90, 88, 80, 84, 87], // placeholder values
-        backgroundColor: "rgba(33, 150, 243, 0.2)",
-        borderColor: "#2196F3"
-      }]
-    },
-    options: { responsive: true, scales: { r: { suggestedMin: 0, suggestedMax: 100 } } }
-  });
+  // --- LLM Evaluation ---
+  setupLLMEvaluation();
 
   // --- Model Comparison ---
-  const modelCtx = document.getElementById("modelCompareChart").getContext("2d");
-  new window.Chart(modelCtx, {
-    type: "bar",
-    data: {
-      labels: ["Model A", "Model B", "Model C"],
-      datasets: [
-        { label: "Performance Score", data: [78, 82, 75], backgroundColor: ["#2196F3","#4CAF50","#FF9800"] }
-      ]
-    },
-    options: { responsive: true, plugins: { legend: { display: true } } }
-  });
+  renderModelComparison();
 
   // --- Filter Event Listeners ---
   document.getElementById("categoryFilter").addEventListener("change", () => applyFilters(testReport));
@@ -102,7 +72,24 @@ async function loadDashboard() {
   });
 }
 
-// --- Functions for filtering and updating summary cards ---
+// --- Overview Bar Chart ---
+function renderOverviewChart(categories, passed, failed, skipped) {
+  const ctx = document.getElementById("testChart").getContext("2d");
+  new window.Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: categories,
+      datasets: [
+        { label: "Passed", data: passed, backgroundColor: "green" },
+        { label: "Failed", data: failed, backgroundColor: "red" },
+        { label: "Skipped", data: skipped, backgroundColor: "orange" }
+      ]
+    },
+    options: { responsive: true, plugins: { legend: { position: "top" } } }
+  });
+}
+
+// --- Filter Logic ---
 function applyFilters(report) {
   const categoryFilter = document.getElementById("categoryFilter").value;
   const statusFilter = document.getElementById("statusFilter").value;
@@ -135,6 +122,7 @@ function applyFilters(report) {
   updateSummaryCards(filteredTests);
 }
 
+// --- Summary Cards ---
 function updateSummaryCards(filteredTests) {
   let passed = 0, failed = 0, skipped = 0;
   filteredTests.forEach(test => {
@@ -147,4 +135,113 @@ function updateSummaryCards(filteredTests) {
   document.getElementById("totalSkipped").innerText = skipped;
 }
 
+// === LLM EVALUATION ===
+function setupLLMEvaluation() {
+  const llmCtx = document.getElementById("llmRadarChart").getContext("2d");
+  const modelSelector = document.getElementById("llmModelSelect");
+  const viewToggle = document.getElementById("llmViewToggle");
+
+  // Example LLM evaluation data
+  const llmEvalData = {
+    "Model A": [85, 90, 88, 80, 84, 87],
+    "Model B": [78, 85, 90, 83, 82, 79],
+    "Model C": [88, 92, 86, 85, 89, 90]
+  };
+
+  const metrics = ["Helpfulness", "Alignment", "Safety", "Factual Accuracy", "Robustness", "Completeness"];
+
+  // Populate dropdown
+  modelSelector.innerHTML = Object.keys(llmEvalData)
+    .map(m => `<option value="${m}">${m}</option>`)
+    .join("");
+
+  // Default chart (Model A)
+  llmRadarChart = createRadarChart(llmCtx, metrics, "Model A", llmEvalData["Model A"]);
+
+  // Handle model change
+  modelSelector.addEventListener("change", () => {
+    const selected = modelSelector.value;
+    updateRadarChart(llmRadarChart, metrics, selected, llmEvalData[selected]);
+  });
+
+  // Handle combined toggle
+  viewToggle.addEventListener("change", (e) => {
+    if (e.target.checked) {
+      const combined = metrics.map((_, i) =>
+        (llmEvalData["Model A"][i] + llmEvalData["Model B"][i] + llmEvalData["Model C"][i]) / 3
+      );
+      updateRadarChart(llmRadarChart, metrics, "Combined (All Models)", combined);
+    } else {
+      const selected = modelSelector.value;
+      updateRadarChart(llmRadarChart, metrics, selected, llmEvalData[selected]);
+    }
+  });
+}
+
+function createRadarChart(ctx, labels, label, data) {
+  return new window.Chart(ctx, {
+    type: "radar",
+    data: {
+      labels,
+      datasets: [{
+        label,
+        data,
+        backgroundColor: "rgba(33, 150, 243, 0.2)",
+        borderColor: "#2196F3",
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { r: { suggestedMin: 0, suggestedMax: 100 } },
+      plugins: { legend: { position: "top" } }
+    }
+  });
+}
+
+function updateRadarChart(chart, labels, label, data) {
+  chart.data.labels = labels;
+  chart.data.datasets[0].label = label;
+  chart.data.datasets[0].data = data;
+  chart.update();
+}
+
+// === MODEL COMPARISON ===
+function renderModelComparison() {
+  const ctx = document.getElementById("modelCompareChart").getContext("2d");
+
+  const models = ["Model A", "Model B", "Model C"];
+  const scores = [78, 82, 75];
+  const accuracies = [91, 88, 84];
+
+  modelCompareChart = new window.Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: models,
+      datasets: [
+        {
+          label: "Performance Score",
+          data: scores,
+          backgroundColor: "#2196F3"
+        },
+        {
+          label: "Accuracy (%)",
+          data: accuracies,
+          backgroundColor: "#4CAF50"
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true, position: "top" }
+      },
+      scales: {
+        y: { beginAtZero: true, max: 100 }
+      }
+    }
+  });
+}
+
 loadDashboard();
+
