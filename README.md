@@ -214,11 +214,7 @@ We are following feature-based development. To find out more, click [here](https
 
 2. Run Testgen File
 
-  - Ensure you have the relevant api keys required for the LLM saved in the .env file:
-    AZURE_OPENAI_DEPLOYMENT = 
-    AZURE_OPENAI_API_VERSION = 
-    AZURE_OPENAI_ENDPOINT =	
-    AZURE_OPENAI_KEY = 
+  - Refer to the .env.example file for the api key templates
 
   ```shell
   node testgen.js
