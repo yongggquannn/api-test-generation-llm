@@ -12,7 +12,7 @@
     .tablink { 
       padding: 10px 20px; 
       cursor: pointer; 
-      background-color: #ECEFF1; /* light gray for inactive */
+      background-color: #ECEFF1; 
       border: none; 
       border-radius: 5px 5px 0 0; 
       margin-right: 2px; 
@@ -20,7 +20,7 @@
     }
 
     .tablink.active { 
-      background-color: #34568B; /* professional dark blue-gray for active */
+      background-color: #34568B; 
       color: white; 
     }
 
@@ -47,7 +47,7 @@
     table { border-collapse: collapse; width: 100%; margin-top: 20px; }
     table, th, td { border: 1px solid #ddd; padding: 8px; }
     th {
-      background: #1E3A5F; /* professional dark blue */
+      background: #1E3A5F; 
       color: white;
     }
     tr:nth-child(even) { background-color: #FFFFFF; }
@@ -58,8 +58,7 @@
     .filters { margin-bottom: 10px; }
     select, button { margin-left: 5px; padding: 5px; border-radius: 5px; border: 1px solid #ccc; }
     button { background-color: #34568B; color: white; border: none; cursor: pointer; }
-    button:hover { background-color: #b1d2f3; } /* very light, soft hover */
-
+    button:hover { background-color: #b1d2f3; } 
   </style>
   <link rel="icon" href="data:,">
 </head>
@@ -93,7 +92,6 @@
     <h2>📊 Test Results by Category</h2>
     <canvas id="testChart" width="600" height="300"></canvas>
 
-    <!-- Summary Cards -->
     <div class="grid" id="summaryCards">
       <div class="card"><h2>Passed</h2><p id="totalPassed">0</p></div>
       <div class="card"><h2>Failed</h2><p id="totalFailed">0</p></div>
@@ -126,11 +124,6 @@
   <!-- LLM Evaluation -->
   <div id="LLMEval" class="tabcontent">
     <h2>🤖 LLM Evaluation Metrics</h2>
-    <p class="tab-description">
-      Evaluate each model’s performance across multiple qualitative metrics.  
-      Switch between models or view an aggregated combined score.
-    </p>
-
     <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
       <label for="llmModelSelect" style="font-weight:bold;">Select Model:</label>
       <select id="llmModelSelect" style="padding:6px 10px; border-radius:5px; border:1px solid #ccc;"></select>
@@ -168,4 +161,3 @@
   </script>
 </body>
 </html>
-
