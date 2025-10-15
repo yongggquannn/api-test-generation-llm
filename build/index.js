@@ -3,27 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.analyzeSpec = analyzeSpec;
-exports.getOperationsByTag = getOperationsByTag;
-exports.getOperationsByMethod = getOperationsByMethod;
-exports.getSchemaByName = getSchemaByName;
-exports.getSecuritySchemeByName = getSecuritySchemeByName;
-exports.getPathByOperationId = getPathByOperationId;
-exports.getAllOperationIds = getAllOperationIds;
-exports.getRequiredSchemas = getRequiredSchemas;
-exports.getDeprecatedOperations = getDeprecatedOperations;
-exports.getDetailedPathInfo = getDetailedPathInfo;
-exports.getPathDetailsByPath = getPathDetailsByPath;
-exports.getAllPathDetails = getAllPathDetails;
-exports.extractInfo = extractInfo;
-exports.extractServers = extractServers;
-exports.extractPaths = extractPaths;
-exports.extractSchemas = extractSchemas;
-exports.extractSecuritySchemes = extractSecuritySchemes;
-exports.extractTags = extractTags;
-exports.extractWebhooks = extractWebhooks;
-exports.buildComprehensiveUiModel = buildComprehensiveUiModel;
-exports.buildSimpleUiModel = buildSimpleUiModel;
+exports.buildSimpleUiModel = exports.buildComprehensiveUiModel = exports.extractWebhooks = exports.extractTags = exports.extractSecuritySchemes = exports.extractSchemas = exports.extractPaths = exports.extractServers = exports.extractInfo = exports.getAllPathDetails = exports.getPathDetailsByPath = exports.getDetailedPathInfo = exports.getDeprecatedOperations = exports.getRequiredSchemas = exports.getAllOperationIds = exports.getPathByOperationId = exports.getSecuritySchemeByName = exports.getSchemaByName = exports.getOperationsByMethod = exports.getOperationsByTag = exports.analyzeSpec = void 0;
 const js_yaml_1 = __importDefault(require("js-yaml"));
 const ajv_1 = __importDefault(require("ajv"));
 const ajv_formats_1 = __importDefault(require("ajv-formats"));
@@ -60,6 +40,7 @@ async function analyzeSpec(content, _opts = {}) {
     }
     return { specType, raw, diagnostics, ast, uiModel };
 }
+exports.analyzeSpec = analyzeSpec;
 // Utility functions for easier access to specific parts
 function getOperationsByTag(uiModel, tagName) {
     const operations = [];
@@ -75,6 +56,7 @@ function getOperationsByTag(uiModel, tagName) {
     });
     return operations;
 }
+exports.getOperationsByTag = getOperationsByTag;
 function getOperationsByMethod(uiModel, method) {
     const operations = [];
     uiModel.paths.forEach(path => {
@@ -85,12 +67,15 @@ function getOperationsByMethod(uiModel, method) {
     });
     return operations;
 }
+exports.getOperationsByMethod = getOperationsByMethod;
 function getSchemaByName(uiModel, schemaName) {
     return uiModel.components.schemas.find(schema => schema.name === schemaName);
 }
+exports.getSchemaByName = getSchemaByName;
 function getSecuritySchemeByName(uiModel, schemeName) {
     return uiModel.components.securitySchemes.find(scheme => scheme.name === schemeName);
 }
+exports.getSecuritySchemeByName = getSecuritySchemeByName;
 function getPathByOperationId(uiModel, operationId) {
     for (const path of uiModel.paths) {
         for (const [method, operation] of Object.entries(path)) {
@@ -101,6 +86,7 @@ function getPathByOperationId(uiModel, operationId) {
     }
     return undefined;
 }
+exports.getPathByOperationId = getPathByOperationId;
 function getAllOperationIds(uiModel) {
     const operationIds = [];
     uiModel.paths.forEach(path => {
@@ -112,9 +98,11 @@ function getAllOperationIds(uiModel) {
     });
     return operationIds;
 }
+exports.getAllOperationIds = getAllOperationIds;
 function getRequiredSchemas(uiModel) {
     return uiModel.components.schemas.filter(schema => schema.required && schema.required.length > 0);
 }
+exports.getRequiredSchemas = getRequiredSchemas;
 function getDeprecatedOperations(uiModel) {
     const operations = [];
     uiModel.paths.forEach(path => {
@@ -126,6 +114,7 @@ function getDeprecatedOperations(uiModel) {
     });
     return operations;
 }
+exports.getDeprecatedOperations = getDeprecatedOperations;
 function getDetailedPathInfo(uiModel) {
     return uiModel.paths.map(path => {
         const operations = [];
@@ -175,13 +164,16 @@ function getDetailedPathInfo(uiModel) {
         };
     });
 }
+exports.getDetailedPathInfo = getDetailedPathInfo;
 function getPathDetailsByPath(uiModel, pathName) {
     const allPaths = getDetailedPathInfo(uiModel);
     return allPaths.find(path => path.path === pathName);
 }
+exports.getPathDetailsByPath = getPathDetailsByPath;
 function getAllPathDetails(uiModel) {
     return getDetailedPathInfo(uiModel);
 }
+exports.getAllPathDetails = getAllPathDetails;
 function loadContent(content) {
     const trimmed = content.trim();
     if (!trimmed)
@@ -219,6 +211,7 @@ function extractInfo(doc) {
         summary: doc.info.summary,
     };
 }
+exports.extractInfo = extractInfo;
 function extractServers(doc) {
     if (!(doc === null || doc === void 0 ? void 0 : doc.servers) || !Array.isArray(doc.servers))
         return [];
@@ -228,6 +221,7 @@ function extractServers(doc) {
         variables: server.variables,
     }));
 }
+exports.extractServers = extractServers;
 function extractParameters(parameters) {
     if (!Array.isArray(parameters))
         return [];
@@ -283,6 +277,7 @@ function extractPaths(doc) {
         parameters: extractParameters(pathItem.parameters || []),
     }));
 }
+exports.extractPaths = extractPaths;
 function extractSchemas(doc) {
     var _a;
     if (!((_a = doc === null || doc === void 0 ? void 0 : doc.components) === null || _a === void 0 ? void 0 : _a.schemas))
@@ -307,6 +302,7 @@ function extractSchemas(doc) {
         externalDocs: schema.externalDocs,
     }));
 }
+exports.extractSchemas = extractSchemas;
 function extractSecuritySchemes(doc) {
     var _a;
     if (!((_a = doc === null || doc === void 0 ? void 0 : doc.components) === null || _a === void 0 ? void 0 : _a.securitySchemes))
@@ -322,6 +318,7 @@ function extractSecuritySchemes(doc) {
         openIdConnectUrl: scheme.openIdConnectUrl,
     }));
 }
+exports.extractSecuritySchemes = extractSecuritySchemes;
 function extractTags(doc) {
     if (!(doc === null || doc === void 0 ? void 0 : doc.tags) || !Array.isArray(doc.tags))
         return [];
@@ -331,6 +328,7 @@ function extractTags(doc) {
         externalDocs: tag.externalDocs,
     }));
 }
+exports.extractTags = extractTags;
 function extractWebhooks(doc) {
     if (!(doc === null || doc === void 0 ? void 0 : doc.webhooks))
         return {};
@@ -343,6 +341,7 @@ function extractWebhooks(doc) {
     });
     return webhooks;
 }
+exports.extractWebhooks = extractWebhooks;
 function calculateStatistics(doc, paths, schemas, securitySchemes, tags, webhooks) {
     const totalOperations = paths.reduce((count, path) => {
         return count + Object.values(path).filter(value => value && typeof value === 'object' && 'operationId' in value).length;
@@ -391,6 +390,7 @@ function buildComprehensiveUiModel(doc) {
         statistics,
     };
 }
+exports.buildComprehensiveUiModel = buildComprehensiveUiModel;
 // Keep the simple model for backward compatibility
 function buildSimpleUiModel(doc) {
     var _a, _b;
@@ -402,3 +402,4 @@ function buildSimpleUiModel(doc) {
         paths: Object.keys(doc.paths || {}),
     };
 }
+exports.buildSimpleUiModel = buildSimpleUiModel;
