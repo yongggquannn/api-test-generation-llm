@@ -230,7 +230,7 @@ function renderModelComparison() {
           backgroundColor: "#4CAF50"
         }
       ]
-    },
+    }, 
     options: {
       responsive: true,
       plugins: {
