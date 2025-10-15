@@ -202,3 +202,26 @@ We are following feature-based development. To find out more, click [here](https
    - In the PR, add the following description for these questions:
      - What does this PR do?
      - Why are we doing this?
+
+## Initiliase Generation of Test Cases
+
+1. Install Packages
+
+  ```shell
+  npm install
+  npm run build
+  ```
+
+2. Run Testgen File
+
+  - Ensure you have the relevant api keys required for the LLM saved in the .env file:
+    AZURE_OPENAI_DEPLOYMENT = 
+    AZURE_OPENAI_API_VERSION = 
+    AZURE_OPENAI_ENDPOINT =	
+    AZURE_OPENAI_KEY = 
+
+  ```shell
+  node testgen.js
+  ```
+  
+  - Files will be saved to api.test.js
