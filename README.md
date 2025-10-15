@@ -202,3 +202,22 @@ We are following feature-based development. To find out more, click [here](https
    - In the PR, add the following description for these questions:
      - What does this PR do?
      - Why are we doing this?
+
+## Initiliase Generation of Test Cases
+
+1. Install Packages
+
+  ```shell
+  npm install
+  npm run build
+  ```
+
+2. Run Testgen File
+
+  - Refer to the .env.example file for the api key templates
+
+  ```shell
+  node testgen.js
+  ```
+  
+  - Test cases will be saved to api.test.js
