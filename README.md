@@ -224,4 +224,4 @@ We are following feature-based development. To find out more, click [here](https
   node testgen.js
   ```
   
-  - Files will be saved to api.test.js
+  - Test cases will be saved to api.test.js
