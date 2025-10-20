@@ -93,7 +93,8 @@ async function runTests() {
     testMatch: ["<rootDir>/llm-feature/api.test.js"],
     verbose: true,
     coverage: false,
-    runInBand: true
+    runInBand: true,
+    useStderr: false
   };
 
   const { results } = await runCLI(jestConfig, [projectRoot]);
@@ -134,7 +135,7 @@ async function runTests() {
       entry.tests.push({
         title: result.fullName,
         status: result.status,
-        failureMessages: result.failureMessages || []
+        failureMessages: failureMessages || []
       });
 
       if (result.status === "passed") entry.passed++;
@@ -152,18 +153,6 @@ async function runTests() {
 
   return categorizedSummary;
 }
-
-
-//   return results.testResults.map(test => ({
-//     file: test.testFilePath,
-//     status: test.testResults ? (test.testResults.some(t => t.status === 'failed') ? 'failed' : 'passed') : 'unknown',
-//     assertionResults: test.testResults ? test.testResults.map(result => ({
-//       title: result.fullName,
-//       status: result.status,
-//       failureMessages: result.failureMessages || []
-//     })) : []
-//   }));
-// }
 
 runTests().then(report => {
   console.log("Detailed Report:", JSON.stringify(report, null, 2));
