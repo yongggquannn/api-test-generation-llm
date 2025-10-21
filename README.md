@@ -252,3 +252,14 @@ We are following feature-based development. To find out more, click [here](https
   ```
   
   - Test cases will be saved to api.test.js
+
+3. Running Testgen File for each model
+
+  - Run testgen-__ file for respective model
+
+  ```shell
+  // Generate test cases using gpt 4.1  
+  node testgen-4.1.js
+  ```
+
+  - Test cases will be saved to {modelname}.test.js
