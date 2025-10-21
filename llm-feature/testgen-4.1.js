@@ -2,20 +2,46 @@ import fs from "fs";
 import path from "path";
 import dotenv from "dotenv";
 import OpenAI, { AzureOpenAI } from "openai";
-
-
-
+import { BlobServiceClient } from "@azure/storage-blob";
 
 
 // Load environment variables
 dotenv.config({ path: "../.env"});
 
-// Initialize Azure OpenAI client
+const blobServiceClient = new BlobServiceClient(
+  `${process.env.AZURE_BLOB_URL}${process.env.AZURE_BLOB_TOKEN}`
+);
+
+async function uploadToAzureBlob(filePath, fileName) {
+  try {
+    const containerName = process.env.AZURE_BLOB_URL.split("/").pop();
+    const containerClient = blobServiceClient.getContainerClient(containerName);
+
+    const folderName = "testcases"; 
+    const blobName = `${folderName}/${fileName}`;
+
+    const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+    const fileData = fs.readFileSync(filePath);
+
+    await blockBlobClient.upload(fileData, fileData.length, {
+      blobHTTPHeaders: {blobContentType: "application/json"}
+    });
+
+    console.log(`Uploaded to Azure Blob: ${blockBlobClient.url}`);
+  } catch (error) {
+    console.error("Error uploading to Azure Blob:", error.message);
+  }
+}
+
+
+// Initialize Azure OpenAI client for gpt 4.1
 const client = new AzureOpenAI({
   apiKey: process.env.AZURE_OPENAI_KEY,
   apiVersion: process.env.AZURE_OPENAI_API_VERSION,
   azureEndpoint: process.env.AZURE_OPENAI_ENDPOINT
 });
+
+
 
 async function generateJestTests(openapiSpec) {
   const prompt = `
@@ -129,10 +155,10 @@ Functional: 40 | Validation: 28 | Security: 16 | Integration: 12 | Performance: 
 Average tests per endpoint: 5.6
 Skipped endpoints: None
 
- Output Format
+Output Format
 
 Output only the Jest test file content, without any surrounding text, markdown formatting, or quotation marks.
- Ensure the file can be directly saved and executed as 'api.test.js'.
+Ensure the file can be directly saved and executed as 'api.test.js'.
 
 
 OpenAPI specification:
@@ -153,7 +179,7 @@ ${openapiSpec}
 
 async function main() {
   const specPath = path.resolve("../sample-openapi.yaml");   // Input OpenAPI spec
-  const outputPath = path.resolve("api.test.js"); // Output Jest test file
+  const outputPath = path.resolve("4.1.test.js"); // Output Jest test file
 
   const specText = fs.readFileSync(specPath, "utf-8");
 
@@ -162,6 +188,8 @@ async function main() {
 
   fs.writeFileSync(outputPath, jestTests, "utf-8");
   console.log(`\n Jest tests saved to ${outputPath}`);
+
+ // await uploadToAzureBlob(outputPath, "api.test.js")
 }
 
 main().catch(err => {
