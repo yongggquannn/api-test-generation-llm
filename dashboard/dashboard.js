@@ -2,32 +2,50 @@ let testReport = {};
 let llmRadarChart = null;
 let modelCompareChart = null;
 
+// -------------------------
 // --- Load Dashboard Data ---
+// -------------------------
 async function loadDashboard() {
-  const response = await fetch('./testreport.json');
-  testReport = await response.json();
+  try {
+    const response = await fetch('./testreport.json');
+    testReport = await response.json();
+    renderDashboard(testReport);
+  } catch (err) {
+    console.error('Error loading test report:', err);
+    alert('Failed to load test report. Make sure you are running a local server.');
+  }
+}
 
-  const categories = Object.keys(testReport);
-  const passedCounts = [], failedCounts = [], skippedCounts = [];
+// -------------------------
+// --- Render Full Dashboard ---
+// -------------------------
+function renderDashboard(report) {
+  const categories = Object.keys(report);
+
+  // --- Compute Totals for Overview ---
   let totalPassed = 0, totalFailed = 0, totalSkipped = 0, totalTests = 0;
+  const passedCounts = [], failedCounts = [], skippedCounts = [];
 
   categories.forEach(cat => {
-    let passed = 0, failed = 0, skipped = 0;
-    Object.values(testReport[cat]).forEach(subcat => {
-      passed += subcat.passed;
-      failed += subcat.failed;
-      skipped += subcat.skipped;
+    let catPassed = 0, catFailed = 0, catSkipped = 0;
+
+    Object.values(report[cat]).forEach(subcat => {
+      catPassed += subcat.passed;
+      catFailed += subcat.failed;
+      catSkipped += subcat.skipped;
+
       totalPassed += subcat.passed;
       totalFailed += subcat.failed;
       totalSkipped += subcat.skipped;
-      totalTests += (subcat.passed + subcat.failed + subcat.skipped);
+      totalTests += subcat.passed + subcat.failed + subcat.skipped;
     });
-    passedCounts.push(passed);
-    failedCounts.push(failed);
-    skippedCounts.push(skipped);
+
+    passedCounts.push(catPassed);
+    failedCounts.push(catFailed);
+    skippedCounts.push(catSkipped);
   });
 
-  // --- Overview Cards ---
+  // --- Update Overview Cards ---
   const accuracy = totalTests > 0 ? ((totalPassed / totalTests) * 100).toFixed(2) : 0;
   document.getElementById("accuracyVal").innerText = accuracy + "%";
   document.getElementById("passVal").innerText = totalPassed;
@@ -40,7 +58,7 @@ async function loadDashboard() {
 
   renderOverviewChart(categories, passedCounts, failedCounts, skippedCounts);
 
-  // Populate Filters
+  // --- Populate Filters ---
   const categoryFilter = document.getElementById("categoryFilter");
   categoryFilter.innerHTML = '<option value="All">All</option>';
   categories.forEach(cat => {
@@ -50,23 +68,28 @@ async function loadDashboard() {
     categoryFilter.appendChild(option);
   });
 
-  applyFilters(testReport);
-  setupLLMEvaluation();
-  renderModelComparison();
+  applyFilters(report);
 
-  document.getElementById("categoryFilter").addEventListener("change", () => applyFilters(testReport));
-  document.getElementById("statusFilter").addEventListener("change", () => applyFilters(testReport));
+  // --- LLM and Multi-Model Charts ---
+  setupLLMEvaluation(report);
+  renderModelComparison(report);
+
+  // --- Filter Event Listeners ---
+  document.getElementById("categoryFilter").addEventListener("change", () => applyFilters(report));
+  document.getElementById("statusFilter").addEventListener("change", () => applyFilters(report));
   document.getElementById("resetFilter").addEventListener("click", () => {
     document.getElementById("categoryFilter").value = "All";
     document.getElementById("statusFilter").value = "All";
-    applyFilters(testReport);
+    applyFilters(report);
   });
 }
 
+// -------------------------
 // --- Overview Chart ---
+// -------------------------
 function renderOverviewChart(categories, passed, failed, skipped) {
   const ctx = document.getElementById("testChart").getContext("2d");
-  new window.Chart(ctx, {
+  new Chart(ctx, {
     type: "bar",
     data: {
       labels: categories,
@@ -80,7 +103,9 @@ function renderOverviewChart(categories, passed, failed, skipped) {
   });
 }
 
-// --- Filters ---
+// -------------------------
+// --- Filters & Table ---
+// -------------------------
 function applyFilters(report) {
   const categoryFilter = document.getElementById("categoryFilter").value;
   const statusFilter = document.getElementById("statusFilter").value;
@@ -125,118 +150,95 @@ function updateSummaryCards(filteredTests) {
   document.getElementById("totalSkipped").innerText = skipped;
 }
 
-// === LLM EVALUATION ===
-function setupLLMEvaluation() {
+// -------------------------
+// --- LLM Evaluation ---
+// -------------------------
+function setupLLMEvaluation(report) {
   const llmCtx = document.getElementById("llmRadarChart").getContext("2d");
   const modelSelector = document.getElementById("llmModelSelect");
   const viewToggle = document.getElementById("llmViewToggle");
 
-  // Example LLM evaluation data
-  const llmEvalData = {
+  // --- Example: Extract models dynamically if available in JSON ---
+  const llmEvalData = report.LLM_Evaluation || {
     "Model A": [85, 90, 88, 80, 84, 87],
     "Model B": [78, 85, 90, 83, 82, 79],
     "Model C": [88, 92, 86, 85, 89, 90]
   };
-
   const metrics = ["Helpfulness", "Alignment", "Safety", "Factual Accuracy", "Robustness", "Completeness"];
-
-  // Color mapping for each model
   const modelColors = {
-    "Model A": { bg: "rgba(33, 150, 243, 0.2)", border: "rgba(33, 150, 243, 1)" },   // Blue
-    "Model B": { bg: "rgba(76, 175, 80, 0.2)", border: "rgba(76, 175, 80, 1)" },    // Green
-    "Model C": { bg: "rgba(255, 99, 132, 0.2)", border: "rgba(255, 99, 132, 1)" }   // Red
+    "Model A": { bg: "rgba(33, 150, 243, 0.2)", border: "rgba(33, 150, 243, 1)" },
+    "Model B": { bg: "rgba(76, 175, 80, 0.2)", border: "rgba(76, 175, 80, 1)" },
+    "Model C": { bg: "rgba(255, 99, 132, 0.2)", border: "rgba(255, 99, 132, 1)" }
   };
 
-  // Populate dropdown
-  modelSelector.innerHTML = Object.keys(llmEvalData)
-    .map(m => `<option value="${m}">${m}</option>`).join("");
-
-  // Default chart (Model A)
+  modelSelector.innerHTML = Object.keys(llmEvalData).map(m => `<option value="${m}">${m}</option>`).join("");
   llmRadarChart = createRadarChart(llmCtx, metrics, "Model A", llmEvalData["Model A"], modelColors["Model A"]);
 
-  // Model change (only active if Combined View is OFF)
   modelSelector.addEventListener("change", () => {
     if (!viewToggle.checked) {
       const selected = modelSelector.value;
-      const dataset = [{
+      updateRadarChartMulti(llmRadarChart, metrics, [{
         label: selected,
         data: llmEvalData[selected],
         backgroundColor: modelColors[selected].bg,
         borderColor: modelColors[selected].border,
         borderWidth: 2,
         fill: true
-      }];
-      updateRadarChartMulti(llmRadarChart, metrics, dataset);
+      }]);
     }
   });
 
-  // Combined View toggle (overlay all models)
   viewToggle.addEventListener("change", (e) => {
     if (e.target.checked) {
       const datasets = Object.entries(llmEvalData).map(([model, values]) => ({
         label: model,
         data: values,
         fill: true,
-        backgroundColor: modelColors[model].bg,
-        borderColor: modelColors[model].border,
+        backgroundColor: modelColors[model]?.bg || "rgba(0,0,0,0.1)",
+        borderColor: modelColors[model]?.border || "rgba(0,0,0,0.5)",
         borderWidth: 2
       }));
       updateRadarChartMulti(llmRadarChart, metrics, datasets);
     } else {
       const selected = modelSelector.value;
-      const dataset = [{
+      updateRadarChartMulti(llmRadarChart, metrics, [{
         label: selected,
         data: llmEvalData[selected],
         backgroundColor: modelColors[selected].bg,
         borderColor: modelColors[selected].border,
         borderWidth: 2,
         fill: true
-      }];
-      updateRadarChartMulti(llmRadarChart, metrics, dataset);
+      }]);
     }
   });
 }
 
-// Helper to create radar chart
 function createRadarChart(ctx, labels, label, data, colors) {
-  return new window.Chart(ctx, {
+  return new Chart(ctx, {
     type: "radar",
-    data: {
-      labels,
-      datasets: [{
-        label,
-        data,
-        backgroundColor: colors.bg,
-        borderColor: colors.border,
-        borderWidth: 2,
-        fill: true
-      }]
-    },
-    options: {
-      responsive: true,
-      scales: { r: { suggestedMin: 0, suggestedMax: 100 } },
-      plugins: { legend: { position: "top" } }
-    }
+    data: { labels, datasets: [{ label, data, backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 2, fill: true }] },
+    options: { responsive: true, scales: { r: { suggestedMin: 0, suggestedMax: 100 } }, plugins: { legend: { position: "top" } } }
   });
 }
 
-// Update chart with one or multiple datasets
 function updateRadarChartMulti(chart, labels, datasets) {
   chart.data.labels = labels;
   chart.data.datasets = datasets;
   chart.update();
 }
 
-
+// -------------------------
 // --- Model Comparison ---
-function renderModelComparison() {
+// -------------------------
+function renderModelComparison(report) {
   const ctx = document.getElementById("modelCompareChart").getContext("2d");
 
-  const models = ["Model A", "Model B", "Model C"];
-  const scores = [78, 82, 75];
-  const accuracies = [91, 88, 84];
+  // Example: Dynamically extract models & metrics if provided
+  const models = report.Model_Comparison?.models || ["Model A", "Model B", "Model C"];
+  const scores = report.Model_Comparison?.scores || [78, 82, 75];
+  const accuracies = report.Model_Comparison?.accuracies || [91, 88, 84];
 
-  modelCompareChart = new window.Chart(ctx, {
+  modelCompareChart = new Chart(ctx, {
     type: "bar",
     data: {
       labels: models,
@@ -244,9 +246,16 @@ function renderModelComparison() {
         { label: "Performance Score", data: scores, backgroundColor: "#2196F3" },
         { label: "Accuracy (%)", data: accuracies, backgroundColor: "#4CAF50" }
       ]
-    }, 
-    options: { responsive: true, plugins: { legend: { display:true, position:"top" } }, scales:{ y:{ beginAtZero:true, max:100 } } }
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: true, position: "top" } },
+      scales: { y: { beginAtZero: true, max: 100 } }
+    }
   });
 }
 
+// -------------------------
+// --- Initialize ---
+// -------------------------
 loadDashboard();
