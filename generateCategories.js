@@ -114,7 +114,8 @@ Categorize each test case according to the following predefined categories and s
 
 Rules:
 1. Assign each test case a "category" and a "subcategory" from the above list if exist, else use a category or subcategory that is appropriate based on the test case content.
-2. Return ONLY a JSON array where each object has:
+2. Do not generate new test cases, leave the extra "category" and "subcategory" as it is; only categorize the provided ones.
+3. Return ONLY a JSON array where each object has:
    - "title" (test case title)
    - "category"
    - "subcategory"

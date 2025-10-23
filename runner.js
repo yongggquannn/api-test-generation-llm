@@ -65,6 +65,15 @@ function stripAnsi(str) {
   return cleanstr;
 }
 
+function cleanedTestTitle(fullName) {
+  const parts = fullName.split(" - ");
+  let cleanTitle = parts.length > 1 ? parts.slice(-1)[0] : fullName;
+  cleanTitle = cleanTitle.trim();
+  const shouldIndex = cleanTitle.indexOf("should");
+  if (shouldIndex !== -1) cleanTitle = cleanTitle.slice(shouldIndex);
+  return cleanTitle;
+}
+
 async function runTests() {
   const projectRoot = __dirname;
 
@@ -73,14 +82,16 @@ async function runTests() {
 
   const testCategoryMap = {};
   categorization.forEach((test) => {
-    testCategoryMap[test.title] = {
+    const cleanedTitle = cleanedTestTitle(test.title);
+    testCategoryMap[cleanedTitle] = {
       category: test.category,
       subcategory: test.subcategory
     };
   });
 
   function categorizeCase(testFullName) {
-    const matches = Object.keys(testCategoryMap).filter(test => testFullName.includes(test.title));
+    const cleanedName = cleanedTestTitle(testFullName);
+    const matches = Object.keys(testCategoryMap).filter(test => cleanedName.includes(test));
     if (matches.length > 0) {
       const bestMatchTitle = matches.reduce((a, b) => a.title.length > b.title.length ? a : b);
       return testCategoryMap[bestMatchTitle];
@@ -131,6 +142,8 @@ async function runTests() {
         expectedResponseBody = 'skipped';
         actualResponseBody = 'skipped';
       }
+
+      // const cleanedTitle = cleanedTestTitle(result.fullName);
 
       entry.tests.push({
         title: result.fullName,
