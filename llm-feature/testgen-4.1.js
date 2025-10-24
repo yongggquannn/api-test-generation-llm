@@ -36,9 +36,9 @@ async function uploadToAzureBlob(filePath, fileName) {
 
 // Initialize Azure OpenAI client for gpt 4.1
 const client = new AzureOpenAI({
-  apiKey: process.env.AZURE_OPENAI_KEY,
-  apiVersion: process.env.AZURE_OPENAI_API_VERSION,
-  azureEndpoint: process.env.AZURE_OPENAI_ENDPOINT
+  apiKey: process.env.AZURE_API_KEY,
+  apiVersion: process.env.AZURE_API_VERSION,
+  azureEndpoint: process.env.AZURE_ENDPOINT
 });
 
 
@@ -52,7 +52,7 @@ async function generateJestTests(openapiSpec) {
   const prompt = promptTemp.replace("{{openapiSpec}}", openapiSpec);
 
   const response = await client.chat.completions.create({
-    model: process.env.AZURE_OPENAI_DEPLOYMENT,
+    model: process.env.AZURE_DEPLOYMENT,
     messages: [
       { role: "system", content: "You are a helpful QA assistant." },
       { role: "user", content: prompt }

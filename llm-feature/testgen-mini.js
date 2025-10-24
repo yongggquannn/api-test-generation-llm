@@ -36,10 +36,10 @@ async function uploadToAzureBlob(filePath, fileName) {
 
 // Initialize client for o3-mini
 const miniClient = new OpenAI({
-  apiKey: process.env.MINI_OPENAI_KEY,
-  baseURL : `${process.env.MINI_OPENAI_ENDPOINT}/openai/deployments/${process.env.MINI_OPENAI_DEPLOYMENT}`,
-  defaultQuery : { "api-version": process.env.MINI_OPENAI_API_VERSION },
-  defaultHeaders : { "api-key": process.env.MINI_OPENAI_KEY }
+  apiKey: process.env.AZURE_API_KEY,
+  baseURL : `${process.env.AZURE_ENDPOINT}/openai/deployments/${process.env.AZURE_DEPLOYMENT}`,
+  defaultQuery : { "api-version": process.env.AZURE_API_VERSION },
+  defaultHeaders : { "api-key": process.env.AZURE_API_KEY }
 });
 
 
@@ -53,7 +53,7 @@ async function generateJestTests(openapiSpec) {
   const prompt = promptTemp.replace("{{openapiSpec}}", openapiSpec);
 
   const response = await miniClient.chat.completions.create({
-    model: process.env.MINI_OPENAI_DEPLOYMENT,
+    model: process.env.AZURE_DEPLOYMENT,
     messages: [
       { role: "system", content: "You are a helpful QA assistant." },
       { role: "user", content: prompt }

@@ -35,8 +35,8 @@ async function uploadToAzureBlob(filePath, fileName) {
 
 // Initialise client for grok
 const grokClient = new OpenAI({
-    apiKey : process.env.GROK_OPENAI_KEY,
-    baseURL : process.env.GROK_OPENAI_ENDPOINT
+    apiKey : process.env.AZURE_API_KEY,
+    baseURL : process.env.AZURE_ENDPOINT
 });
 
 const promptPath = path.resolve("./prompt.md");
@@ -49,7 +49,7 @@ async function generateJestTests(openapiSpec) {
   const prompt = promptTemp.replace("{{openapiSpec}}", openapiSpec);
 
   const response = await grokClient.chat.completions.create({
-    model: process.env.GROK_OPENAI_DEPLOYMENT,
+    model: process.env.AZURE_DEPLOYMENT,
     messages: [
       { role: "system", content: "You are a helpful QA assistant." },
       { role: "user", content: prompt }
