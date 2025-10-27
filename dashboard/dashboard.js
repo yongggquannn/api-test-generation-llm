@@ -82,6 +82,7 @@ function renderDashboard(report) {
     document.getElementById("statusFilter").value = "All";
     applyFilters(report);
   });
+  renderErrorInsights(report);
 }
 
 // -------------------------
@@ -252,6 +253,55 @@ function renderModelComparison(report) {
       plugins: { legend: { display: true, position: "top" } },
       scales: { y: { beginAtZero: true, max: 100 } }
     }
+  });
+}
+
+// -------------------------
+// --- Error Insights ---
+// -------------------------
+function renderErrorInsights(report) {
+  const totalPassed = Object.values(report).flatMap(cat =>
+    Object.values(cat).flatMap(sub => sub.tests.filter(t => t.status === 'passed'))
+  ).length;
+  const totalFailed = Object.values(report).flatMap(cat =>
+    Object.values(cat).flatMap(sub => sub.tests.filter(t => t.status === 'failed'))
+  ).length;
+  const totalTests = totalPassed + totalFailed;
+  const errorRate = totalTests > 0 ? ((totalFailed / totalTests) * 100).toFixed(2) : 0;
+  document.getElementById("errorRateVal").innerText = errorRate + "%";
+
+  const errorTypes = ["Validation Error", "Auth Error", "Timeout", "Server Error", "Unknown"];
+  const errorCounts = [3, 5, 1, 2, 1]; // simulated
+
+  const ctx1 = document.getElementById("errorTypeChart")?.getContext("2d");
+  const ctx2 = document.getElementById("failedEndpointsChart")?.getContext("2d");
+  const ctx3 = document.getElementById("trendChart")?.getContext("2d");
+
+  if (ctx1) new Chart(ctx1, {
+    type: "bar",
+    data: { labels: errorTypes, datasets: [{ label: "Failures", data: errorCounts, backgroundColor: "#ef4444" }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  if (ctx2) new Chart(ctx2, {
+    type: "bar",
+    data: {
+      labels: ["GET /customers", "POST /customers", "PUT /customers/{id}", "DELETE /customers/{id}"],
+      datasets: [{ label: "Failure Count", data: [2, 1, 3, 2], backgroundColor: "#f59e0b" }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  if (ctx3) new Chart(ctx3, {
+    type: "line",
+    data: {
+      labels: ["Run 1", "Run 2", "Run 3", "Run 4", "Run 5"],
+      datasets: [
+        { label: "Passed", data: [50, 60, 58, 65, 70], borderColor: "#16a34a", fill: false },
+        { label: "Failed", data: [10, 8, 12, 9, 6], borderColor: "#ef4444", fill: false }
+      ]
+    },
+    options: { plugins: { legend: { position: "top" } }, scales: { y: { beginAtZero: true } } }
   });
 }
 

@@ -116,7 +116,7 @@
       <div style="flex:1" class="card">
         <div style="display:flex; justify-content:space-between; align-items:flex-start;">
           <div>
-            <h3>Overall Test Health</h3>
+            <h3>Overall Test Success</h3>
             <div style="display:flex; gap:12px; align-items:center;">
               <div style="font-size:30px; font-weight:800;" id="accuracyVal">--%</div>
               <div style="display:flex; flex-direction:column; gap:6px;">
@@ -267,37 +267,35 @@
   </div>
 
   <!-- LLM Evaluation -->
-  <div id="LLMEval" class="tabcontent">
-    <h3>🤖 LLM Evaluation</h3>
-    <div style="display:flex; gap:18px; align-items:flex-start; margin-top:10px;">
-      <div class="card" style="flex:1;">
-        <h4 style="margin:0">Model Radar</h4>
-        <div style="display:flex; gap:12px; align-items:center; margin-top:10px;">
-          <label style="font-weight:600">Model</label>
-          <select id="llmModelSelect"></select>
-          <label style="display:flex; align-items:center; gap:8px; margin-left:8px;">
-            <input type="checkbox" id="llmViewToggle"> Combined View
-          </label>
-        </div>
-        <canvas id="llmRadarChart" height="280" style="margin-top:10px;"></canvas>
-      </div>
+<div id="LLMEval" class="tabcontent">
+  <h3>🤖 LLM Evaluation & Model Comparison</h3>
 
-      <div class="card" style="width:360px;">
-        <h4 style="margin:0">Model Metrics</h4>
-        <div id="llmMetricList" style="margin-top:12px;"></div>
-        <div class="sub">Helpfulness • Alignment • Safety • Factual Accuracy • Robustness • Completeness</div>
-      </div>
-    </div>
+  <div class="card" style="margin-bottom:20px;">
+    <h4 style="margin:0">Model Comparison</h4>
+    <canvas id="modelCompareChart" height="200"></canvas>
+    <div class="sub">Compare accuracy and performance scores across models. Use this to pick a primary generator for API tests.</div>
   </div>
 
-  <!-- Model Comparison -->
-  <div id="ModelComparison" class="tabcontent">
-    <h3>🔀 Multi-Model Comparison</h3>
-    <div class="card" style="margin-top:12px;">
-      <canvas id="modelCompareChart" height="200"></canvas>
-      <div class="sub">Compare accuracy and performance scores across models. Use this to pick a primary generator for API tests.</div>
+  <div style="display:flex; gap:18px; align-items:flex-start; margin-top:10px;">
+    <div class="card" style="flex:1;">
+      <h4 style="margin:0">Model Radar</h4>
+      <div style="display:flex; gap:12px; align-items:center; margin-top:10px;">
+        <label style="font-weight:600">Model</label>
+        <select id="llmModelSelect"></select>
+        <label style="display:flex; align-items:center; gap:8px; margin-left:8px;">
+          <input type="checkbox" id="llmViewToggle"> Combined View
+        </label>
+      </div>
+      <canvas id="llmRadarChart" height="280" style="margin-top:10px;"></canvas>
+    </div>
+    <div class="card" style="width:360px;">
+      <h4 style="margin:0">Model Metrics</h4>
+      <div id="llmMetricList" style="margin-top:12px;"></div>
+      <div class="sub">Helpfulness • Alignment • Safety • Factual Accuracy • Robustness • Completeness</div>
     </div>
   </div>
+</div>
+
 
   <script src="./dashboard.js"></script>
   <script>
