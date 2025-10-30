@@ -22,7 +22,8 @@
     "ng:build": "ng build",
     "ng:watch": "ng build --watch --configuration development",
     "ng:test": "ng test",
-    "serve:ssr:ang-electron": "node dist/ang-electron/server/server.mjs"
+    "serve:ssr:ang-electron": "node dist/ang-electron/server/server.mjs",
+    "api:server": "node server/testgen-api.js"
   },
   "keywords": [
     "OpenAPI",
