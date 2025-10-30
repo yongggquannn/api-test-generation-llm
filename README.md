@@ -8,6 +8,33 @@ npm install
 npm run build
 ```
 
+## Running the Backend API Server
+
+The backend API server provides LLM-powered test generation endpoints for the Angular application.
+
+### Start the Backend Server
+```bash
+npm run api:server
+```
+
+The API server will start on `http://localhost:3001` (or the port specified in your `.env` file).
+
+**Available Endpoints:**
+- `GET /health` - Health check
+- `GET /api/models` - List available LLM models
+- `POST /api/generate-tests` - Generate Jest tests from OpenAPI spec
+
+### Environment Setup
+Create a `.env` file in the project root with your Azure OpenAI credentials:
+
+```bash
+AZURE_API_KEY=your_azure_openai_api_key
+AZURE_ENDPOINT=https://your-resource.openai.azure.com
+AZURE_API_VERSION=2024-02-15-preview
+AZURE_DEPLOYMENT=your_deployment_name
+API_PORT=3001
+```
+
 ## Running the Angular Application
 
 ### Development Mode (Web Browser)
@@ -16,6 +43,15 @@ Run the Angular app in development mode with live reload:
 npm run ng:serve
 ```
 The application will be available at `http://localhost:4200/`
+
+**For full functionality, run both servers:**
+```bash
+# Terminal 1 - Backend API
+npm run api:server
+
+# Terminal 2 - Frontend Angular App
+npm run ng:serve
+```
 
 ### Production Build (Angular Only)
 Build the Angular app for production:
