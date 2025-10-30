@@ -140,8 +140,8 @@ import { JestParserService, TestCase, TestSummary } from '../../services/jest-pa
 
         <!-- Navigation -->
         <div class="action-footer">
-          <button class="secondary-button" (click)="goBack()">Back to Generate</button>
-          <button class="primary-button" (click)="viewFullOutput()">View Full Test File</button>
+          <button class="secondary-button" (click)="goBack()">← Back to Generate</button>
+          <button class="primary-button" (click)="runTestExecution()">Run Test Execution</button>
         </div>
       } @else {
         <div class="empty-state">
@@ -518,7 +518,26 @@ export class TestCasesStepComponent implements OnInit {
     this.router.navigate([''], { queryParams: { step: 'generate' } });
   }
 
-  viewFullOutput() {
+  /**
+   * TODO: Implement test execution engine integration
+   *
+   * This method should:
+   * - Trigger Jest test runner with the generated test file
+   * - Capture test execution results in real-time
+   * - Parse test output (passed, failed, skipped tests)
+   * - Store execution metrics (duration, coverage, etc.)
+   * - Navigate to dashboard to display results
+   *
+   * Future implementation:
+   * - Connect to backend test runner service
+   * - Stream test execution progress
+   * - Handle test environment setup/teardown
+   * - Support different test frameworks (Jest, Mocha, etc.)
+   */
+  runTestExecution() {
+    // Placeholder: Navigate to dashboard
+    // TODO: Replace with actual test execution logic
+    console.log('Test execution triggered - to be implemented');
     this.router.navigate([''], { queryParams: { step: 'dashboard' } });
   }
 
