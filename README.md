@@ -49,6 +49,13 @@ npm test
 node runner.js
 ```
 
+## View sample dashboard metrics
+```bash
+cd dashboard
+# View dashboard on localhost:8000
+npx http-server -p 8000
+```
+
 ## CLI
 ```bash
 xapi-analyze path/to/spec.yaml --format json

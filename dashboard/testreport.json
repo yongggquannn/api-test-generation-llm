@@ -1,0 +1,189 @@
+{
+  "Functional Tests": {
+    "Positive": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "tests": [
+        {
+          "title": "Customers API GET /customers should list customers (happy path)",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API POST /customers should create a new customer (happy path)",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API GET /customers/{id} should retrieve a specific customer (happy path)",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API PUT /customers/{id} should update a customer (happy path)",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API DELETE /customers/{id} should delete a customer (happy path)",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    },
+    "Negative": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "tests": [
+        {
+          "title": "Customers API GET /customers/{id} should handle edge case: invalid id format",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API PUT /customers/{id} should fail with invalid email format",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API PUT /customers/{id} should handle edge case: invalid id format",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API DELETE /customers/{id} should handle edge case: invalid id format",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    }
+  },
+  "Security Tests": {
+    "Authentication & Authorization": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "tests": [
+        {
+          "title": "Customers API GET /customers should fail with missing authentication",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API GET /customers should fail with invalid authentication",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API POST /customers should fail with missing authentication",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API POST /customers should fail with invalid authentication",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API GET /customers/{id} should fail with missing authentication",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API GET /customers/{id} should fail with invalid authentication",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API PUT /customers/{id} should fail with missing authentication",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API PUT /customers/{id} should fail with invalid authentication",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API DELETE /customers/{id} should fail with missing authentication",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API DELETE /customers/{id} should fail with invalid authentication",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    }
+  },
+  "Uncategorized": {
+    "Unspecified": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "tests": [
+        {
+          "title": "Customers API GET /customers should handle empty customer list (boundary)",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API POST /customers should handle boundary case: extremely long name",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    }
+  },
+  "Data Validation Tests": {
+    "Schema / Accuracy / State": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "tests": [
+        {
+          "title": "Customers API POST /customers should fail with missing required fields (validation)",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API POST /customers should fail with invalid email format (validation)",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API PUT /customers/{id} should fail with missing required fields",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    }
+  },
+  "Usability & Standards Tests": {
+    "Error handling / Standards compliance": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "tests": [
+        {
+          "title": "Customers API GET /customers/{id} should return 404 for non-existent customer",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API PUT /customers/{id} should return error for non-existent customer",
+          "status": "passed",
+          "failureMessages": []
+        },
+        {
+          "title": "Customers API DELETE /customers/{id} should return error for non-existent customer",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    }
+  }
+}
