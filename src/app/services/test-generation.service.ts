@@ -1,0 +1,78 @@
+import { Injectable } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Observable, throwError } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
+
+export interface LLMModel {
+  id: string;
+  name: string;
+}
+
+export interface GenerateTestsRequest {
+  openapiSpec: string | object;
+  modelId: string;
+  uploadToBlob?: boolean;
+}
+
+export interface GenerateTestsResponse {
+  success: boolean;
+  testFile: string;
+  model: string;
+  blobUrl?: string;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class TestGenerationService {
+  private apiUrl = 'http://localhost:3001/api';
+
+  constructor(private http: HttpClient) {}
+
+  /**
+   * Get available LLM models
+   */
+  getAvailableModels(): Observable<LLMModel[]> {
+    return this.http.get<{ models: LLMModel[] }>(`${this.apiUrl}/models`).pipe(
+      map(response => response.models),
+      catchError(this.handleError)
+    );
+  }
+
+  /**
+   * Generate Jest test file using specified LLM model
+   */
+  generateTests(request: GenerateTestsRequest): Observable<GenerateTestsResponse> {
+    return this.http.post<GenerateTestsResponse>(`${this.apiUrl}/generate-tests`, request).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  /**
+   * Check if API server is running
+   */
+  healthCheck(): Observable<boolean> {
+    return this.http.get<{ status: string }>('http://localhost:3001/health').pipe(
+      map(response => response.status === 'ok'),
+      catchError(() => {
+        console.warn('Test generation API server is not running');
+        return throwError(() => new Error('API server not available'));
+      })
+    );
+  }
+
+  private handleError(error: HttpErrorResponse) {
+    let errorMessage = 'An error occurred';
+
+    if (error.error instanceof ErrorEvent) {
+      // Client-side error
+      errorMessage = `Error: ${error.error.message}`;
+    } else {
+      // Server-side error
+      errorMessage = error.error?.message || error.message || `Error Code: ${error.status}`;
+    }
+
+    console.error('Test Generation API Error:', errorMessage);
+    return throwError(() => new Error(errorMessage));
+  }
+}
