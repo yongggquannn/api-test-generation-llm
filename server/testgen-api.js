@@ -2,10 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const OpenAI = require('openai').default;
-const { AzureOpenAI } = require('openai');
 const { BlobServiceClient } = require('@azure/storage-blob');
-const fs = require('fs');
-const path = require('path');
 
 // Load environment variables
 dotenv.config();
@@ -22,43 +19,61 @@ const blobServiceClient = new BlobServiceClient(
   `${process.env.AZURE_BLOB_URL}${process.env.AZURE_BLOB_TOKEN}`
 );
 
-// Model configurations
+// Validate model configuration
+function validateModelConfig(modelId) {
+  const requiredVars = {
+    'gpt-4.1': ['GPT41_API_KEY', 'GPT41_ENDPOINT', 'GPT41_DEPLOYMENT', 'GPT41_API_VERSION'],
+    'gpt-5': ['GPT5_API_KEY', 'GPT5_ENDPOINT', 'GPT5_DEPLOYMENT', 'GPT5_API_VERSION'],
+    'grok': ['GROK_API_KEY', 'GROK_ENDPOINT', 'GROK_DEPLOYMENT'],
+    'o3-mini': ['MINI_API_KEY', 'MINI_ENDPOINT', 'MINI_DEPLOYMENT', 'MINI_API_VERSION']
+  };
+
+  const missing = requiredVars[modelId].filter(v => !process.env[v]);
+  return missing.length === 0;
+}
+
+// Model configurations with model-specific environment variables
 const modelConfigs = {
-  '4.1': {
+  // TODO: Figure out why gpt 4.1 is not working
+  'gpt-4.1': {
     name: 'GPT-4.1',
-    temperature: 0.3,
-    initClient: () => new AzureOpenAI({
-      apiKey: process.env.AZURE_API_KEY,
-      apiVersion: process.env.AZURE_API_VERSION,
-      azureEndpoint: process.env.AZURE_ENDPOINT
+    deployment: process.env.GPT41_DEPLOYMENT,
+    initClient: () => new OpenAI({
+        apiKey: process.env.GPT41_API_KEY,
+        baseURL: `${process.env.GPT41_ENDPOINT}/openai/deployments/${process.env.MINI_DEPLOYMENT}`,
+        defaultQuery: { "api-version": process.env.GPT41_API_VERSION },
+        defaultHeaders: { "api-key": process.env.GPT41_API_KEY }
     })
+
   },
   'grok': {
     name: 'Grok',
     temperature: 0.3,
+    deployment: process.env.GROK_DEPLOYMENT,
     initClient: () => new OpenAI({
-      apiKey: process.env.AZURE_API_KEY,
-      baseURL: process.env.AZURE_ENDPOINT
+      apiKey: process.env.GROK_API_KEY,
+      baseURL: process.env.GROK_ENDPOINT
     })
   },
-  'mini': {
+  'o3-mini': {
     name: 'O3-Mini',
-    temperature: 0.3,
+    deployment: process.env.MINI_DEPLOYMENT,
     initClient: () => new OpenAI({
-      apiKey: process.env.AZURE_API_KEY,
-      baseURL: `${process.env.AZURE_ENDPOINT}/openai/deployments/${process.env.AZURE_DEPLOYMENT}`,
-      defaultQuery: { "api-version": process.env.AZURE_API_VERSION },
-      defaultHeaders: { "api-key": process.env.AZURE_API_KEY }
+      apiKey: process.env.MINI_API_KEY,
+      baseURL: `${process.env.MINI_ENDPOINT}/openai/deployments/${process.env.MINI_DEPLOYMENT}`,
+      defaultQuery: { "api-version": process.env.MINI_API_VERSION },
+      defaultHeaders: { "api-key": process.env.MINI_API_KEY }
     })
   },
-  '5': {
+  'gpt-5': {
     name: 'GPT-5',
     temperature: 0.3,
+    deployment: process.env.GPT5_DEPLOYMENT,
     initClient: () => new OpenAI({
-      apiKey: process.env.AZURE_API_KEY,
-      baseURL: `${process.env.AZURE_ENDPOINT}/openai/deployments/${process.env.AZURE_DEPLOYMENT}`,
-      defaultQuery: { "api-version": process.env.AZURE_API_VERSION },
-      defaultHeaders: { "api-key": process.env.AZURE_API_KEY }
+      apiKey: process.env.GPT5_API_KEY,
+      baseURL: `${process.env.GPT5_ENDPOINT}/openai/deployments/${process.env.GPT5_DEPLOYMENT}`,
+      defaultQuery: { "api-version": process.env.GPT5_API_VERSION },
+      defaultHeaders: { "api-key": process.env.GPT5_API_KEY }
     })
   }
 };
@@ -87,7 +102,7 @@ async function uploadToAzureBlob(content, fileName) {
 }
 
 // Function to generate Jest tests
-async function generateJestTests(openapiSpec, client, temperature) {
+async function generateJestTests(openapiSpec, client, config) {
   const prompt = `
 You are an expert API QA engineer and JavaScript developer.
 
@@ -210,7 +225,7 @@ ${openapiSpec}
 `;
 
   const requestOptions = {
-    model: process.env.AZURE_DEPLOYMENT,
+    model: config.deployment,
     messages: [
       { role: "system", content: "You are a helpful QA assistant." },
       { role: "user", content: prompt }
@@ -218,8 +233,8 @@ ${openapiSpec}
   };
 
   // Only add temperature if it's defined
-  if (temperature !== undefined) {
-    requestOptions.temperature = temperature;
+  if (config.temperature !== undefined) {
+    requestOptions.temperature = config.temperature;
   }
 
   const response = await client.chat.completions.create(requestOptions);
@@ -233,12 +248,16 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', message: 'Test Generation API is running' });
 });
 
-// Get available models
+// Get available models (only return properly configured models)
 app.get('/api/models', (req, res) => {
-  const models = Object.keys(modelConfigs).map(key => ({
-    id: key,
-    name: modelConfigs[key].name
-  }));
+  const models = Object.keys(modelConfigs)
+    .filter(key => validateModelConfig(key))
+    .map(key => ({
+      id: key,
+      name: modelConfigs[key].name,
+      temperature: modelConfigs[key].temperature
+    }));
+
   res.json({ models });
 });
 
@@ -268,7 +287,7 @@ app.post('/api/generate-tests', async (req, res) => {
       : openapiSpec;
 
     // Generate tests
-    let jestTests = await generateJestTests(specText, client, config.temperature);
+    let jestTests = await generateJestTests(specText, client, config);
 
     // Remove markdown code fences if present
     jestTests = jestTests.replace(/^```(?:javascript|js)?\s*\n?/, '').replace(/\n?```\s*$/, '');
@@ -299,8 +318,30 @@ app.post('/api/generate-tests', async (req, res) => {
 
 // Start server
 app.listen(PORT, () => {
-  console.log(`Test Generation API server running on http://localhost:${PORT}`);
-  console.log(`Available models: ${Object.keys(modelConfigs).map(k => modelConfigs[k].name).join(', ')}`);
+  console.log(`\n${'='.repeat(60)}`);
+  console.log(`✅ Test Generation API server running on http://localhost:${PORT}`);
+  console.log(`${'='.repeat(60)}\n`);
+
+  // Check and display which models are available
+  const availableModels = Object.entries(modelConfigs)
+    .filter(([id, config]) => validateModelConfig(id))
+    .map(([id, config]) => ({ id, name: config.name }));
+
+  const unavailableModels = Object.entries(modelConfigs)
+    .filter(([id, config]) => !validateModelConfig(id))
+    .map(([id, config]) => ({ id, name: config.name }));
+
+  if (availableModels.length > 0) {
+    console.log('✅ Available models:');
+    availableModels.forEach(m => console.log(`   - ${m.name} (${m.id})`));
+  }
+
+  if (unavailableModels.length > 0) {
+    console.log('\n⚠️  Unavailable models (missing configuration):');
+    unavailableModels.forEach(m => console.log(`   - ${m.name} (${m.id})`));
+  }
+
+  console.log(`\n${'='.repeat(60)}\n`);
 });
 
 module.exports = app;
