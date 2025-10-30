@@ -24,6 +24,12 @@ export class WizardStateService {
   canGenerate = signal(false); // New signal for validation step
   generatedCases = signal<any[] | null>(null);
 
+  // LLM test generation state
+  selectedModel = signal<string>('5'); // Default to GPT-5
+  generatedTestFile = signal<string | null>(null);
+  blobUrl = signal<string | null>(null);
+  isGenerating = signal(false);
+
   private readonly STORAGE_KEY = 'wizard-state';
 
   constructor() {
@@ -37,6 +43,9 @@ export class WizardStateService {
         isValid: this.isValid(),
         canGenerate: this.canGenerate(),
         generatedCases: this.generatedCases(),
+        selectedModel: this.selectedModel(),
+        generatedTestFile: this.generatedTestFile(),
+        blobUrl: this.blobUrl(),
       };
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
     });
@@ -59,8 +68,10 @@ export class WizardStateService {
     // Only can generate if no parse errors AND CLI validation passed
     this.canGenerate.set(!hasParseErrors && analyserPassed);
 
-    // Clear generated cases when new file is uploaded
+    // Clear generated cases and test file when new file is uploaded
     this.generatedCases.set(null);
+    this.generatedTestFile.set(null);
+    this.blobUrl.set(null);
   }
 
   // Helper method for validate step to get upload data
@@ -95,6 +106,15 @@ export class WizardStateService {
         if (state.generatedCases) {
           this.generatedCases.set(state.generatedCases);
         }
+        if (state.selectedModel) {
+          this.selectedModel.set(state.selectedModel);
+        }
+        if (state.generatedTestFile) {
+          this.generatedTestFile.set(state.generatedTestFile);
+        }
+        if (state.blobUrl) {
+          this.blobUrl.set(state.blobUrl);
+        }
       }
     } catch (error) {
       console.warn('Failed to restore wizard state from localStorage:', error);
@@ -107,6 +127,10 @@ export class WizardStateService {
     this.isValid.set(false);
     this.canGenerate.set(false);
     this.generatedCases.set(null);
+    this.selectedModel.set('5');
+    this.generatedTestFile.set(null);
+    this.blobUrl.set(null);
+    this.isGenerating.set(false);
     localStorage.removeItem(this.STORAGE_KEY);
   }
 }
