@@ -12,7 +12,7 @@ The Jest tests must:
 3. Use placeholders for configuration and secrets such as 'process.env.BASE_URL', 'process.env.API_KEY', or 'process.env.ACCESS_TOKEN'.
 4. Never include real secrets, credentials, or private URLs in your output.
 5. Keep the code properly formatted and runnable in a Jest environment (Node.js).
-
+6. Use CommonJS syntax — specifically 'require' instead of 'import' for all module imports (e.g., use `const request = require('supertest');`).
 """
 
 """
@@ -96,7 +96,7 @@ The Jest tests must:
 Example Test Case Structure
 
 ```js
-import request from "supertest";
+const request = require("supertest");
 
 describe("/users endpoint", () => {
   const BASE_URL = process.env.BASE_URL;
@@ -132,6 +132,7 @@ After generating the Jest test file, provide a short summary section as commente
  Number of tests per category (Functional, Validation, Security, etc.).
  Average number of test cases per endpoint.
  Any endpoints skipped (if applicable).
+ Time taken to generate test cases
 
 Example summary format:
 
@@ -143,7 +144,7 @@ Total tests generated: 136
 Functional: 40 | Validation: 28 | Security: 16 | Integration: 12 | Performance: 8
 Average tests per endpoint: 5.6
 Skipped endpoints: None
-
+Time taken(milliseconds): 1000
 """
 
 """ 
