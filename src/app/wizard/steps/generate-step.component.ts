@@ -285,9 +285,9 @@ export class GenerateStepComponent implements OnInit {
 
         this.state.isGenerating.set(false);
 
-        // Navigate to dashboard
+        // Navigate to test cases view
         setTimeout(() => {
-          this.router.navigate([''], { queryParams: { step: 'dashboard' } });
+          this.router.navigate([''], { queryParams: { step: 'test-cases' } });
         }, 500);
       },
       error: (error) => {
