@@ -95,6 +95,28 @@
     /* small legend row */
     .legend { display:flex; gap:12px; align-items:center; margin-top:8px; }
     .legend .dot { width:10px; height:10px; border-radius:999px; display:inline-block; margin-right:6px; }
+
+    .summary-panel {
+      display: none; /* hidden until user clicks "View" */
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 10px;
+      background-color: #f9fafb;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      animation: fadeIn 0.25s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .summary-panel p {
+      margin: 6px 0;
+    }
+
+
+
   </style>
 </head>
 <body>
@@ -177,48 +199,66 @@
   </div>
 
   <!-- Test Metrics -->
-  <div id="TestMetrics" class="tabcontent">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h3 style="margin:0">📊 Test Results</h3>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <label>Category</label>
-        <select id="categoryFilter"></select>
-        <label>Status</label>
-        <select id="statusFilter">
-          <option value="All">All</option>
-          <option value="passed">Passed</option>
-          <option value="failed">Failed</option>
-          <option value="skipped">Skipped</option>
-        </select>
-        <button class="primary" id="resetFilter">Reset</button>
+<div id="TestMetrics" class="tabcontent">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h3 style="margin:0">📊 Test Results</h3>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <label>Category</label>
+      <select id="categoryFilter"></select>
+      <label>Status</label>
+      <select id="statusFilter">
+        <option value="All">All</option>
+        <option value="passed">Passed</option>
+        <option value="failed">Failed</option>
+        <option value="skipped">Skipped</option>
+      </select>
+      <button class="primary" id="resetFilter">Reset</button>
+    </div>
+  </div>
+
+  <div class="grid" style="margin-top:14px;">
+    <!-- Left: Detailed Test Table -->
+    <div class="card" style="grid-column: span 2;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h4 style="margin:0">Detailed Test Cases</h4>
+        <div class="small">Showing <span id="shownCount">0</span> results</div>
       </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Subcategory</th>
+            <th>Test Case</th>
+            <th>Status</th>
+            <th>View Summary</th>
+          </tr>
+        </thead>
+        <tbody id="testTable"></tbody>
+      </table>
     </div>
 
-    <div class="grid" style="margin-top:14px;">
-      <div class="card" style="grid-column: span 2;">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h4 style="margin:0">Detailed Test Cases</h4>
-          <div class="small">Showing <span id="shownCount">0</span> results</div>
-        </div>
-        <table>
-          <thead>
-            <tr><th>Category</th><th>Subcategory</th><th>Test Case</th><th>Status</th></tr>
-          </thead>
-          <tbody id="testTable"></tbody>
-        </table>
+    <!-- Right: Summary KPIs -->
+    <div class="card">
+      <h4 style="margin:0 0 8px 0">Summary</h4>
+      <div class="kpi"><h3>Passed</h3><div class="value" id="totalPassed">0</div></div>
+      <div class="kpi"><h3>Failed</h3><div class="value" id="totalFailed">0</div></div>
+      <div class="kpi"><h3>Skipped</h3><div class="value" id="totalSkipped">0</div></div>
+      <div style="margin-top:10px;">
+        <div class="small">Filter by category or status to update the table and summary.</div>
       </div>
 
-      <div class="card">
-        <h4 style="margin:0 0 8px 0">Summary</h4>
-        <div class="kpi"><h3>Passed</h3><div class="value" id="totalPassed">0</div></div>
-        <div class="kpi"><h3>Failed</h3><div class="value" id="totalFailed">0</div></div>
-        <div class="kpi"><h3>Skipped</h3><div class="value" id="totalSkipped">0</div></div>
-        <div style="margin-top:10px;">
-          <div class="small">Filter by category or status to update the table and summary.</div>
+      <!-- Inline modal below summary KPIs -->
+      <div id="summaryModal" class="summary-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h4 id="modalTitle" style="margin:0;">Test Summary</h4>
+          <span id="closeModal" style="cursor:pointer; font-size:18px;">✖</span>
         </div>
+        <div id="summaryDetails" style="margin-top:10px; font-size:0.9rem; color:#333;"></div>
       </div>
     </div>
   </div>
+</div>
+
 
   <!-- Performance -->
   <div id="PerformanceMetrics" class="tabcontent">

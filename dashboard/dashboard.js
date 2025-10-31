@@ -110,8 +110,8 @@ function renderOverviewChart(categories, passed, failed, skipped) {
 function applyFilters(report) {
   const categoryFilter = document.getElementById("categoryFilter").value;
   const statusFilter = document.getElementById("statusFilter").value;
-
   const table = document.getElementById("testTable");
+  const shownCount = document.getElementById("shownCount");
   table.innerHTML = "";
 
   let filteredTests = [];
@@ -121,7 +121,7 @@ function applyFilters(report) {
     Object.entries(subcats).forEach(([subcat, details]) => {
       details.tests.forEach(test => {
         if (statusFilter !== "All" && test.status !== statusFilter) return;
-        filteredTests.push(test);
+        filteredTests.push({ ...test, category: cat, subcategory: subcat });
 
         const row = document.createElement("tr");
         row.innerHTML = `
@@ -130,14 +130,49 @@ function applyFilters(report) {
           <td>${test.title}</td>
           <td style="color:${test.status === "passed" ? "green" : test.status === "failed" ? "red" : "gray"}">
             ${test.status}
-          </td>`;
+          </td>
+          <td>
+            <button class="view-btn" data-test-id="${test.id || test.title}">View</button>
+          </td>
+        `;
         table.appendChild(row);
       });
     });
   });
 
+  shownCount.textContent = filteredTests.length;
+
+  document.querySelectorAll(".view-btn").forEach(btn => {
+    btn.addEventListener("click", e => {
+      const testId = e.target.getAttribute("data-test-id");
+      const test = filteredTests.find(t => (t.id || t.title) === testId);
+      showSummaryPanel(test);
+    });
+  });
+
   updateSummaryCards(filteredTests);
+
 }
+
+function showSummaryPanel(test) {
+  const panel = document.getElementById("summaryModal");
+  const details = document.getElementById("summaryDetails");
+  const title = document.getElementById("modalTitle");
+  const closeBtn = document.getElementById("closeModal");
+
+  title.textContent = test.title;
+  details.innerHTML = `
+    <p><b>Status:</b> <span style="color:${test.status === "passed" ? "green" : test.status === "failed" ? "red" : "gray"}">${test.status}</span></p>
+    <p><b>Category:</b> ${test.category}</p>
+    <p><b>Subcategory:</b> ${test.subcategory}</p>
+    <p><b>Description:</b> ${test.description || "No additional details provided."}</p>
+  `;
+
+  panel.style.display = "block";
+  closeBtn.onclick = () => (panel.style.display = "none");
+}
+
+
 
 function updateSummaryCards(filteredTests) {
   let passed = 0, failed = 0, skipped = 0;
