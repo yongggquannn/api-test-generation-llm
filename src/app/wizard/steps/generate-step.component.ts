@@ -38,16 +38,6 @@ import { TestGenerationService, LLMModel } from '../../services/test-generation.
             }
           </div>
 
-          <div class="upload-option">
-            <label>
-              <input
-                type="checkbox"
-                [(ngModel)]="uploadToBlob"
-              />
-              Upload generated tests to Azure Blob Storage
-            </label>
-          </div>
-
           <button class="generate-button" (click)="generateTests()">
             Generate Jest Tests
           </button>
@@ -199,7 +189,6 @@ import { TestGenerationService, LLMModel } from '../../services/test-generation.
 export class GenerateStepComponent implements OnInit {
   availableModels = signal<LLMModel[]>([]);
   selectedModelId = '5'; // Default to GPT-5
-  uploadToBlob = true; // Default to uploading to blob
   errorMessage = signal<string | null>(null);
 
   constructor(
@@ -264,16 +253,12 @@ export class GenerateStepComponent implements OnInit {
     this.testGenService.generateTests({
       openapiSpec: cfg.rawText,
       modelId: this.selectedModelId,
-      uploadToBlob: this.uploadToBlob
     }).subscribe({
       next: (response) => {
         console.log('Test generation successful:', response.model);
 
-        // Store the generated test file and blob URL in state
+        // Store the generated test file in state
         this.state.generatedTestFile.set(response.testFile);
-        if (response.blobUrl) {
-          this.state.blobUrl.set(response.blobUrl);
-        }
 
         // Also keep the old generatedCases format for backward compatibility
         const cases = [{

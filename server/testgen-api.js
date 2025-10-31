@@ -157,7 +157,7 @@ app.get('/api/models', (req, res) => {
 // Generate test file
 app.post('/api/generate-tests', async (req, res) => {
   try {
-    const { openapiSpec, modelId, uploadToBlob = false } = req.body;
+    const { openapiSpec, modelId } = req.body;
 
     // Validate request
     if (!openapiSpec) {
@@ -185,19 +185,10 @@ app.post('/api/generate-tests', async (req, res) => {
     // Remove markdown code fences if present
     jestTests = jestTests.replace(/^```(?:javascript|js)?\s*\n?/, '').replace(/\n?```\s*$/, '');
 
-    // Upload to Azure Blob if requested
-    let blobUrl = null;
-    if (uploadToBlob) {
-      const fileName = `api-${Date.now()}.test.js`;
-      blobUrl = await uploadToAzureBlob(jestTests, fileName);
-      console.log(`Uploaded to Azure Blob: ${blobUrl}`);
-    }
-
     res.json({
       success: true,
       testFile: jestTests,
-      model: config.name,
-      blobUrl
+      model: config.name
     });
 
   } catch (error) {

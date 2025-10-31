@@ -11,14 +11,12 @@ export interface LLMModel {
 export interface GenerateTestsRequest {
   openapiSpec: string | object;
   modelId: string;
-  uploadToBlob?: boolean;
 }
 
 export interface GenerateTestsResponse {
   success: boolean;
   testFile: string;
   model: string;
-  blobUrl?: string;
 }
 
 @Injectable({
