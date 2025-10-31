@@ -22,7 +22,8 @@
     "ng:build": "ng build",
     "ng:watch": "ng build --watch --configuration development",
     "ng:test": "ng test",
-    "serve:ssr:ang-electron": "node dist/ang-electron/server/server.mjs"
+    "serve:ssr:ang-electron": "node dist/ang-electron/server/server.mjs",
+    "api:server": "node server/testgen-api.js"
   },
   "keywords": [
     "OpenAPI",
@@ -46,7 +47,7 @@
     "@angular/platform-browser-dynamic": "^17.3.0",
     "@angular/router": "^17.3.0",
     "@apidevtools/openapi-schemas": "^2.1.0",
-    "@azure/storage-blob": "^12.28.0",
+    "@azure/storage-blob": "^12.29.1",
     "ajv": "^8.12.0",
     "ajv-formats": "^2.1.1",
     "dotenv": "^17.2.3",

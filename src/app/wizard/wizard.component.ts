@@ -99,14 +99,36 @@ import { filter } from 'rxjs/operators';
         >
           <a
             [routerLink]="canAccessStep(4) ? [''] : null"
-            [queryParams]="{ step: 'dashboard' }"
+            [queryParams]="{ step: 'test-cases' }"
             [class.disabled]="!canAccessStep(4)"
             class="step-link"
           >
             <div class="step-number">4</div>
             <div class="step-content">
+              <div class="step-title">Test Cases</div>
+              <div class="step-description">Review<br />Cases</div>
+            </div>
+          </a>
+        </div>
+
+        <div class="step-connector" [class.active]="currentStep >= 5"></div>
+
+        <!-- Step 5 -->
+        <div
+          class="step"
+          [class.active]="currentStep >= 5"
+          [class.completed]="currentStep > 5"
+        >
+          <a
+            [routerLink]="canAccessStep(5) ? [''] : null"
+            [queryParams]="{ step: 'dashboard' }"
+            [class.disabled]="!canAccessStep(5)"
+            class="step-link"
+          >
+            <div class="step-number">5</div>
+            <div class="step-content">
               <div class="step-title">Dashboard</div>
-              <div class="step-description">View Results</div>
+              <div class="step-description">Full Test<br />File</div>
             </div>
           </a>
         </div>
@@ -313,8 +335,10 @@ export class WizardComponent {
       this.currentStep = Math.max(this.currentStep, 2);
     } else if (url.includes('generate')) {
       this.currentStep = Math.max(this.currentStep, 3);
-    } else if (url.includes('dashboard')) {
+    } else if (url.includes('test-cases')) {
       this.currentStep = Math.max(this.currentStep, 4);
+    } else if (url.includes('dashboard')) {
+      this.currentStep = Math.max(this.currentStep, 5);
     }
   }
 

@@ -1,28 +1,10 @@
-import fs from "fs";
-import path from "path";
-import dotenv from "dotenv";
-import OpenAI, { AzureOpenAI } from "openai";
-
-
-
-
-
-// Load environment variables
-dotenv.config({ path: "../.env"});
-
-// Initialize Azure OpenAI client
-const client = new AzureOpenAI({
-  apiKey: process.env.AZURE_OPENAI_KEY,
-  apiVersion: process.env.AZURE_OPENAI_API_VERSION,
-  azureEndpoint: process.env.AZURE_OPENAI_ENDPOINT
-});
-
-async function generateJestTests(openapiSpec) {
-  const prompt = `
 You are an expert API QA engineer and JavaScript developer.
 
 Using the OpenAPI specification provided below, generate a single Jest test file named 'api.test.js' that thoroughly tests every endpoint and method in the specification.
+Generate two alternate versions with different organizational structures (grouped by endpoint vs. by test category)
+Your code should reflect industry-standard QA practices and Jest syntax.
 
+"""
 The Jest tests must:
  General Testing Guidelines
 1. Use 'supertest' (preferred) or 'fetch' for making API calls.
@@ -30,7 +12,10 @@ The Jest tests must:
 3. Use placeholders for configuration and secrets such as 'process.env.BASE_URL', 'process.env.API_KEY', or 'process.env.ACCESS_TOKEN'.
 4. Never include real secrets, credentials, or private URLs in your output.
 5. Keep the code properly formatted and runnable in a Jest environment (Node.js).
+6. Use CommonJS syntax — specifically 'require' instead of 'import' for all module imports (e.g., use `const request = require('supertest');`).
+"""
 
+"""
  Required Test Categories
 
  1. Functional & Endpoint Coverage
@@ -43,11 +28,11 @@ The Jest tests must:
 
  Include tests for:
 
-  Valid authentication (API key, OAuth token, etc.)
-   Missing credentials.
-   Expired tokens.
-   Requests missing both API key and OAuth token simultaneously.
-   Incorrect authentication type (for example, passing OAuth in place of API key).
+ Valid authentication (API key, OAuth token, etc.)
+ Missing credentials.
+ Expired tokens.
+ Requests missing both API key and OAuth token simultaneously.
+ Incorrect authentication type (for example, passing OAuth in place of API key).
  Assert that 401 or 403 responses occur when appropriate.
 
  3. Negative & Error Handling
@@ -62,10 +47,10 @@ The Jest tests must:
 
  Add tests for:
 
-   Unexpected or extra fields in request bodies.
-   Invalid nested objects or arrays.
-   Invalid enum values.
-   Cross-field validation (for example, inconsistent or dependent fields).
+ Unexpected or extra fields in request bodies.
+ Invalid nested objects or arrays.
+ Invalid enum values.
+ Cross-field validation (for example, inconsistent or dependent fields).
  Confirm that appropriate 400-level responses are returned for invalid input.
 
  5. Response Validation
@@ -79,9 +64,9 @@ The Jest tests must:
 
  Simulate multi-step user workflows such as:
 
-   Creating a user, logging in, and performing domain actions (for example, placing an order).
-   Multi-entity workflows (for example, user placing an order for a pet).
-   Rollback or recovery scenarios (for example, failed order cancels transaction).
+ Creating a user, logging in, and performing domain actions (for example, placing an order).
+ Multi-entity workflows (for example, user placing an order for a pet).
+ Rollback or recovery scenarios (for example, failed order cancels transaction).
  Ensure end-to-end state consistency across related endpoints.
 
  7. Performance & Rate Limiting
@@ -94,11 +79,10 @@ The Jest tests must:
  8. Security & Edge Cases
 
  Test for:
-
-   SQL injection and XSS attack payloads in text fields.
-   Large or deeply nested JSON payloads.
-   Missing or invalid 'Content-Type' headers.
-   CORS and CSRF handling behavior.
+ SQL injection and XSS attack payloads in text fields.
+ Large or deeply nested JSON payloads.
+ Missing or invalid 'Content-Type' headers.
+ CORS and CSRF handling behavior.
  Validate that the server rejects dangerous input cleanly and safely.
 
  9. Structure & Maintainability
@@ -108,7 +92,38 @@ The Jest tests must:
  Support tagging or grouping of tests (for example, smoke, regression).
  Keep tests modular and readable for long-term maintainability.
 
- Summary Metrics
+"""
+Example Test Case Structure
+
+```js
+const request = require("supertest");
+
+describe("/users endpoint", () => {
+  const BASE_URL = process.env.BASE_URL;
+
+  test("GET /users should return 200 and a list of users", async () => {
+    const res = await request(BASE_URL)
+      .get("/users")
+      .set("Authorization", `Bearer ${process.env.ACCESS_TOKEN}`);
+
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body)).toBe(true);
+    expect(res.body.length).toBeGreaterThan(0);
+  });
+
+  test("POST /users with invalid data should return 400", async () => {
+    const res = await request(BASE_URL)
+      .post("/users")
+      .send({ invalidField: "abc" });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty("error");
+  });
+});
+```
+
+""" 
+Summary Metrics
 
 After generating the Jest test file, provide a short summary section as commented lines at the bottom of the file, containing:
 
@@ -117,6 +132,7 @@ After generating the Jest test file, provide a short summary section as commente
  Number of tests per category (Functional, Validation, Security, etc.).
  Average number of test cases per endpoint.
  Any endpoints skipped (if applicable).
+ Time taken to generate test cases
 
 Example summary format:
 
@@ -128,42 +144,19 @@ Total tests generated: 136
 Functional: 40 | Validation: 28 | Security: 16 | Integration: 12 | Performance: 8
 Average tests per endpoint: 5.6
 Skipped endpoints: None
+Time taken(milliseconds): 1000
+"""
 
- Output Format
+""" 
+Output Format
 
 Output only the Jest test file content, without any surrounding text, markdown formatting, or quotation marks.
- Ensure the file can be directly saved and executed as 'api.test.js'.
+Ensure the file can be directly saved and executed as 'api.test.js'.
 
+"""
 
+"""
 OpenAPI specification:
-${openapiSpec}
-`;
+{{openapiSpec}}
 
-  const response = await client.chat.completions.create({
-    model: process.env.AZURE_OPENAI_DEPLOYMENT,
-    messages: [
-      { role: "system", content: "You are a helpful QA assistant." },
-      { role: "user", content: prompt }
-    ],
-    temperature: 0.3
-  });
-
-  return response.choices[0].message.content;
-}
-
-async function main() {
-  const specPath = path.resolve("../sample-openapi.yaml");   // Input OpenAPI spec
-  const outputPath = path.resolve("api.test.js"); // Output Jest test file
-
-  const specText = fs.readFileSync(specPath, "utf-8");
-
-  console.log("Generating Jest test file..");
-  const jestTests = await generateJestTests(specText);
-
-  fs.writeFileSync(outputPath, jestTests, "utf-8");
-  console.log(`\n Jest tests saved to ${outputPath}`);
-}
-
-main().catch(err => {
-  console.error("Error generating Jest tests:", err);
-});
+"""
