@@ -36,7 +36,6 @@ function validateModelConfig(modelId) {
 
 // Model configurations with model-specific environment variables
 const modelConfigs = {
-  // TODO: Figure out why gpt 4.1 is not working
   'gpt-4.1': {
     name: 'GPT-4.1',
     deployment: process.env.GPT41_DEPLOYMENT,
