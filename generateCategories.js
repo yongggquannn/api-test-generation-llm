@@ -7,10 +7,10 @@ const { BlobServiceClient } = require("@azure/storage-blob");
 dotenv.config();
 
 const client = new OpenAI({
-  apiKey: process.env.AZURE_OPENAI_KEY,
-  baseURL: `${process.env.AZURE_OPENAI_ENDPOINT}/openai/deployments/${process.env.AZURE_OPENAI_DEPLOYMENT}`,
-  defaultQuery: { "api-version": process.env.AZURE_OPENAI_API_VERSION },
-  defaultHeaders: { "api-key": process.env.AZURE_OPENAI_KEY }
+  apiKey: process.env.GPT41_API_KEY,
+  baseURL: `${process.env.GPT41_ENDPOINT}/openai/deployments/${process.env.GPT41_DEPLOYMENT}`,
+  defaultQuery: { "api-version": process.env.GPT41_API_VERSION },
+  defaultHeaders: { "api-key": process.env.GPT41_API_KEY }
 });
 
 // const blobServiceClient = new BlobServiceClient(
@@ -58,17 +58,29 @@ async function generateCategories(openapiSpec, testCases) {
 }
 
 async function main() {
-  const specPath = path.resolve("sample-openapi.yaml");
-  // const testsPath = path.resolve("llm-feature/api.test.js");
-  const testsPath = path.resolve("llm-feature/4.1.test.js");
-  // const testsPath = path.resolve("llm-feature/5.test.js");
-  // const testsPath = path.resolve("llm-feature/grok.test.js");
-  // const testsPath = path.resolve("llm-feature/mini.test.js");
-  // const outputPath = path.resolve("categorizedTests.json");
-  const outputPath = path.resolve("4.1categorizedTests.json");
-  // const outputPath = path.resolve("5categorizedTests.json");
-  // const outputPath = path.resolve("grokcategorizedTests.json");
-  // const outputPath = path.resolve("minicategorizedTests.json");
+  // const specPath = path.resolve("sample-openapi.yaml");
+  // const testsPath = path.resolve("llm-feature/4.1.test.js");
+  // const outputPath = path.resolve("4.1categorizedTests.json");
+ 
+  const args = process.argv.slice(2);
+  if (args.length < 2) {
+    console.error("Usage: node generateCategories.js <openapi-spec-file> <test-file> [output-file]");
+    process.exit(1);
+  }
+
+  const specPath = path.resolve(args[0]);
+  const testsPath = path.resolve(args[1]);
+  const outputPath = path.resolve(args[2] || "categorizedTests.json");
+
+  if (!fs.existsSync(specPath)) {
+    console.error(`OpenAPI spec file not found: ${specPath}`);
+    process.exit(1);
+  }
+
+  if (!fs.existsSync(testsPath)) {
+    console.error(`Test file not found: ${testsPath}`);
+    process.exit(1);
+  }
 
   const openapiSpec = fs.readFileSync(specPath, "utf8");
   const testCases = fs.readFileSync(testsPath, "utf8");
@@ -76,6 +88,11 @@ async function main() {
   console.log("Generating categorized test cases...");
   const categoriesJson = await generateCategories(openapiSpec, testCases);
 
+  const outputDir = path.dirname(outputPath);
+  if (!fs.existsSync(outputDir)) {
+    fs.mkdirSync(outputDir, { recursive: true });
+  }
+  
   fs.writeFileSync(outputPath, categoriesJson, "utf8");
   console.log(`Categorized test cases saved to ${outputPath}`);
 
@@ -84,4 +101,5 @@ async function main() {
 
 main().catch(err => {
   console.error("Error generating categories:", err);
+  process.exit(1);
 });

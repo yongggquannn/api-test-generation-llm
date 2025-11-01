@@ -17,6 +17,13 @@ export type UploadedConfig = {
   };
 };
 
+// Define the structure for a test case
+export interface TestCase {
+  title: string; // The name/title of the test case (used for Jest pattern matching)
+  description?: string; // Optional description
+  // Add other properties as needed, e.g., file path, category, etc.
+}
+
 @Injectable({ providedIn: 'root' })
 export class WizardStateService {
   uploaded = signal<UploadedConfig | null>(null);
@@ -28,6 +35,13 @@ export class WizardStateService {
   selectedModel = signal<string>('5'); // Default to GPT-5
   generatedTestFile = signal<string | null>(null);
   isGenerating = signal(false);
+  // Signal to hold the list of *all* generated test cases (from LLM generation step)
+  private generatedTestCases = signal<TestCase[]>([]);
+  public getGeneratedTestCases = this.generatedTestCases.asReadonly();
+
+  // Signal to hold the list of *selected* test cases (from user selection step)
+  private selectedTestCases = signal<TestCase[]>([]);
+  public getSelectedTestCases = this.selectedTestCases.asReadonly();
 
   private readonly STORAGE_KEY = 'wizard-state';
 
@@ -44,6 +58,8 @@ export class WizardStateService {
         generatedCases: this.generatedCases(),
         selectedModel: this.selectedModel(),
         generatedTestFile: this.generatedTestFile(),
+        generatedTestCases: this.generatedTestCases(),
+        selectedTestCases: this.selectedTestCases(),
       };
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
     });
@@ -69,6 +85,8 @@ export class WizardStateService {
     // Clear generated cases and test file when new file is uploaded
     this.generatedCases.set(null);
     this.generatedTestFile.set(null);
+    this.generatedTestCases.set([]);
+    this.selectedTestCases.set([]);
   }
 
   // Helper method for validate step to get upload data
@@ -84,6 +102,28 @@ export class WizardStateService {
   // Optional: Get parsed configuration
   getConfiguration(): any | null {
     return this.uploaded()?.asJson || null;
+  }
+
+  // Method to set the generated test cases (called after LLM generation)
+  setGeneratedTestCases(testCases: TestCase[]): void {
+    this.generatedTestCases.set(testCases);
+    // Optionally, clear previous selections if new tests are generated
+    this.selectedTestCases.set([]);
+  }
+
+  // Method to set the selected test cases (called after user selects them)
+  setSelectedTestCases(selected: TestCase[]): void {
+    this.selectedTestCases.set(selected);
+  }
+
+  // Method to update selections
+  updateSelectedTestCases(selected: TestCase[]): void {
+    this.setSelectedTestCases(selected);
+  }
+
+  // Convenience method to get the titles of selected tests (for runner.js)
+  getSelectedTestNames(): string[] {
+    return this.selectedTestCases().map(tc => tc.title);
   }
 
   private restoreState() {
@@ -109,6 +149,12 @@ export class WizardStateService {
         if (state.generatedTestFile) {
           this.generatedTestFile.set(state.generatedTestFile);
         }
+        if (state.generatedTestCases) {
+          this.generatedTestCases.set(state.generatedTestCases);
+        }
+        if (state.selectedTestCases) {
+          this.selectedTestCases.set(state.selectedTestCases);
+        }
       }
     } catch (error) {
       console.warn('Failed to restore wizard state from localStorage:', error);
@@ -124,6 +170,8 @@ export class WizardStateService {
     this.selectedModel.set('5');
     this.generatedTestFile.set(null);
     this.isGenerating.set(false);
+    this.generatedTestCases.set([]);
+    this.selectedTestCases.set([]);
     localStorage.removeItem(this.STORAGE_KEY);
   }
 }
