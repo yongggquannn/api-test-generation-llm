@@ -95,7 +95,17 @@ npx http-server -p 8000
 ## CLI
 ```bash
 xapi-analyze path/to/spec.yaml --format json
+# Generate Test Categories
+node generateCategories.js <openapi-spec-file> <test-file> [output-file]
+# Run Jest Runner
+node runner.js <test-file> <categorization-file> [test-name-pattern]
 ```
+
+## CLI Usage Example
+For generateCategories example: node generateCategories.js sample-openapi.yaml llm-feature/4.1.test.js 4.1categorizedTests.json
+For engine runner example:
+1. Test suite: node runner.js llm-feature/4.1.test.js 4.1categorizedTests.json
+2. Specific test cases: node runner.js llm-feature/4.1.test.js 4.1categorizedTests.json "should create a new pet|should get pet by ID|should update an existing pet"
 
 ## API
 
