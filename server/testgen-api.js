@@ -10,7 +10,7 @@ const { BlobServiceClient } = require('@azure/storage-blob');
 dotenv.config();
 
 const app = express();
-const PORT = process.env.API_PORT || 3001;
+const PORT = process.env.API_PORT || 3000;
 
 // Middleware
 app.use(cors());
@@ -101,6 +101,42 @@ async function uploadToAzureBlob(content, fileName) {
   }
 }
 
+// Function to parse multi-file LLM response
+function parseMultiFileResponse(llmOutput) {
+  const files = {
+    testFile: null,
+    mockServerFile: null
+  };
+
+  // Define file delimiters
+  const testFileDelimiter = '=== FILE: api.test.js ===';
+  const mockServerDelimiter = '=== FILE: api-mock-server.js ===';
+
+  // Remove markdown code fences if present
+  let cleanedOutput = llmOutput.replace(/^```(?:javascript|js)?\s*\n?/, '').replace(/\n?```\s*$/, '');
+
+  // Check if output contains both file delimiters
+  const hasTestDelimiter = cleanedOutput.includes(testFileDelimiter);
+  const hasMockDelimiter = cleanedOutput.includes(mockServerDelimiter);
+
+  if (hasTestDelimiter && hasMockDelimiter) {
+    // Split by delimiters
+    const testStart = cleanedOutput.indexOf(testFileDelimiter) + testFileDelimiter.length;
+    const mockStart = cleanedOutput.indexOf(mockServerDelimiter);
+    const mockContentStart = mockStart + mockServerDelimiter.length;
+
+    files.testFile = cleanedOutput.substring(testStart, mockStart).trim();
+    files.mockServerFile = cleanedOutput.substring(mockContentStart).trim();
+  } else {
+    // Fallback: treat entire output as test file only
+    console.warn('Warning: LLM output does not contain expected file delimiters. Returning as single test file.');
+    files.testFile = cleanedOutput;
+    files.mockServerFile = null;
+  }
+
+  return files;
+}
+
 // Function to generate Jest tests
 async function generateJestTests(openapiSpec, client, config) {
   // Read prompt from external file
@@ -169,7 +205,7 @@ app.post('/api/generate-tests', async (req, res) => {
     }
 
     const config = modelConfigs[modelId];
-    console.log(`Generating tests using model: ${config.name}`);
+    console.log(`Generating tests and mock server using model: ${config.name}`);
 
     // Initialize the appropriate client
     const client = config.initClient();
@@ -179,15 +215,23 @@ app.post('/api/generate-tests', async (req, res) => {
       ? JSON.stringify(openapiSpec, null, 2)
       : openapiSpec;
 
-    // Generate tests
-    let jestTests = await generateJestTests(specText, client, config);
+    // Generate tests and mock server
+    const llmOutput = await generateJestTests(specText, client, config);
 
-    // Remove markdown code fences if present
-    jestTests = jestTests.replace(/^```(?:javascript|js)?\s*\n?/, '').replace(/\n?```\s*$/, '');
+    // Parse the multi-file response
+    const files = parseMultiFileResponse(llmOutput);
+
+    // Log parsing result
+    if (files.mockServerFile) {
+      console.log('✅ Successfully parsed both test file and mock server file');
+    } else {
+      console.warn('⚠️  Only test file was generated (no mock server found in response)');
+    }
 
     res.json({
       success: true,
-      testFile: jestTests,
+      testFile: files.testFile,
+      mockServerFile: files.mockServerFile,
       model: config.name
     });
 

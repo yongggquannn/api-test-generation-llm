@@ -147,11 +147,89 @@ Skipped endpoints: None
 Time taken(milliseconds): 1000
 """
 
-""" 
+"""
+Mock Server Generation
+
+In addition to the Jest test file, you must also generate a companion mock server file.
+
+The mock server must:
+
+1. **Framework & Setup**
+   - Use Express.js framework
+   - Listen on port specified by `process.env.MOCK_PORT || 3000`
+   - Include CORS middleware
+   - Parse JSON request bodies
+   - Use CommonJS syntax (require, not import)
+
+2. **Endpoint Implementation**
+   - Implement ALL endpoints from the OpenAPI specification
+   - Match exact paths including base paths (e.g., `/v1/pets`)
+   - Support all HTTP methods defined in the spec (GET, POST, PUT, DELETE, etc.)
+   - Convert OpenAPI path parameters `{petId}` to Express format `:petId`
+
+3. **Stateful Operations with In-Memory Storage**
+   - Maintain in-memory storage for all resources (pets, users, orders, etc.)
+   - POST requests: Create resource, assign auto-incrementing ID, store in memory, return 201 with created object
+   - GET by ID: Retrieve from storage, return 200 if found, 404 if not found
+   - GET collection: Return array of all stored resources, return 200
+   - PUT by ID: Update existing resource in storage, return 200 if found, 404 if not found
+   - DELETE by ID: Remove resource from storage, return 204 if found, 404 if not found
+   - IDs should auto-increment starting from 1
+
+4. **Schema Compliance**
+   - Return responses matching the exact schema definitions from OpenAPI spec
+   - Use `example` values from schemas when available
+   - Generate realistic mock data for all required fields
+   - Resolve `$ref` references from components/schemas
+
+5. **Authentication & Authorization**
+   - Check for authentication headers as defined in OpenAPI security schemes
+   - Support API key validation (check for presence of api_key header)
+   - Support Bearer token validation (check for Authorization header)
+   - Return 401 when required authentication is missing
+   - Match the authentication requirements tested in the Jest file
+
+6. **Error Handling**
+   - Return 400 for missing required fields in request body
+   - Return 400 for malformed JSON
+   - Return 404 for non-existent resources
+   - Return 415 for unsupported content types
+   - Return 422 for validation errors (invalid enum, extra fields, etc.)
+   - Return 405 for unsupported HTTP methods
+   - Include error response body with `code` and `message` properties
+
+7. **Validation**
+   - Validate required fields in request bodies
+   - Check enum values against schema definitions
+   - Validate data types match schema requirements
+   - Return appropriate error codes for validation failures
+
+8. **Startup & Logging**
+   - Display startup message showing server URL and port
+   - Log all available endpoints on startup
+   - Log incoming requests (method, path, summary)
+
+"""
+
+"""
 Output Format
 
-Output only the Jest test file content, without any surrounding text, markdown formatting, or quotation marks.
-Ensure the file can be directly saved and executed as 'api.test.js'.
+Generate TWO complete files separated by a clear delimiter.
+
+Use this exact format:
+
+=== FILE: api.test.js ===
+[complete Jest test file content here]
+
+=== FILE: api-mock-server.js ===
+[complete mock server file content here]
+
+Important:
+- Do not include markdown code fences (```)
+- Do not include any surrounding text or explanations
+- Both files must be complete and runnable
+- Use the exact delimiter format shown above
+- Ensure proper line breaks between delimiter and file content
 
 """
 

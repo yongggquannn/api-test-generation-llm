@@ -23,7 +23,9 @@
     "ng:watch": "ng build --watch --configuration development",
     "ng:test": "ng test",
     "serve:ssr:ang-electron": "node dist/ang-electron/server/server.mjs",
-    "api:server": "node server/testgen-api.js"
+    "api:server": "node server/testgen-api.js",
+    "mock:server": "node generated-mock-server.js",
+    "test:api": "jest generated-api.test.js"
   },
   "keywords": [
     "OpenAPI",

@@ -1,0 +1,357 @@
+[
+  {
+    "title": "GET /pets returns a list of pets, supports pagination and filtering",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "Pagination & bulk operations"
+  },
+  {
+    "title": "POST /pets creates a new pet",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "CRUD operations (POST)"
+  },
+  {
+    "title": "POST /pets without api_key and OAuth returns 401/403",
+    "category": "Authentication & Authorization",
+    "subcategory": "Missing credentials"
+  },
+  {
+    "title": "POST /pets with only api_key, missing OAuth returns 401/403",
+    "category": "Authentication & Authorization",
+    "subcategory": "Missing multiple credentials (e.g., API key + OAuth)"
+  },
+  {
+    "title": "POST /pets with expired token returns 401/403",
+    "category": "Authentication & Authorization",
+    "subcategory": "Expired tokens"
+  },
+  {
+    "title": "POST /pets with OAuth where API key required returns 401/403",
+    "category": "Authentication & Authorization",
+    "subcategory": "Missing multiple credentials (e.g., API key + OAuth)"
+  },
+  {
+    "title": "POST /pets with malformed JSON returns 400",
+    "category": "Negative & Error Handling",
+    "subcategory": "Malformed JSON payloads"
+  },
+  {
+    "title": "PATCH /pets returns 405",
+    "category": "Negative & Error Handling",
+    "subcategory": "Unsupported HTTP methods (PATCH, HEAD)"
+  },
+  {
+    "title": "POST /pets with unsupported content type returns 415",
+    "category": "Negative & Error Handling",
+    "subcategory": "Unsupported content types"
+  },
+  {
+    "title": "POST /pets with extra/unexpected fields returns 422",
+    "category": "Validation Rules",
+    "subcategory": "Unexpected or extra fields"
+  },
+  {
+    "title": "POST /pets with invalid enum value returns 422",
+    "category": "Validation Rules",
+    "subcategory": "Invalid enum values"
+  },
+  {
+    "title": "POST /pets with missing required fields returns 400/422",
+    "category": "Validation Rules",
+    "subcategory": "Cross-field validation"
+  },
+  {
+    "title": "GET /pets returns correct schema and no sensitive data",
+    "category": "Response Validation",
+    "subcategory": "Schema validation (AJV)"
+  },
+  {
+    "title": "POST /pets responds within 2 seconds",
+    "category": "Response Validation",
+    "subcategory": "Response time thresholds"
+  },
+  {
+    "title": "workflow: create pet, update, delete",
+    "category": "Integration & Workflow Scenarios",
+    "subcategory": "Multi-step user workflows"
+  },
+  {
+    "title": "Stress test: hit rate limit returns 429",
+    "category": "Performance & Rate Limiting",
+    "subcategory": "Rate limiting"
+  },
+  {
+    "title": "GET /pets supports ETag & If-Modified-Since",
+    "category": "Performance & Rate Limiting",
+    "subcategory": "Cache validation (ETag, If-Modified-Since)"
+  },
+  {
+    "title": "POST /pets with SQL Injection payload returns 400/422",
+    "category": "Security & Edge Cases",
+    "subcategory": "SQL injection"
+  },
+  {
+    "title": "POST /pets with large array of photoUrls returns 400/422 or 413",
+    "category": "Security & Edge Cases",
+    "subcategory": "Large or deeply nested JSON payloads"
+  },
+  {
+    "title": "POST /pets with deeply nested category returns 400/422",
+    "category": "Security & Edge Cases",
+    "subcategory": "Large or deeply nested JSON payloads"
+  },
+  {
+    "title": "POST /pets missing Content-Type returns 415",
+    "category": "Security & Edge Cases",
+    "subcategory": "Missing or invalid Content-Type headers"
+  },
+  {
+    "title": "CORS headers present on /pets",
+    "category": "Security & Edge Cases",
+    "subcategory": "CORS and CSRF handling"
+  },
+  {
+    "title": "GET /pets/{petId} returns the pet",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "CRUD operations (GET)"
+  },
+  {
+    "title": "PUT /pets/{petId} updates the pet",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "CRUD operations (PUT)"
+  },
+  {
+    "title": "DELETE /pets/{petId} deletes the pet",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "CRUD operations (DELETE)"
+  },
+  {
+    "title": "GET /pets/{petId} for deleted pet returns 404",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "Domain-specific endpoints"
+  },
+  {
+    "title": "PUT /pets/{petId} with missing authentication returns 401/403",
+    "category": "Authentication & Authorization",
+    "subcategory": "Missing credentials"
+  },
+  {
+    "title": "DELETE /pets/{petId} without api_key or OAuth returns 401/403",
+    "category": "Authentication & Authorization",
+    "subcategory": "Missing multiple credentials (e.g., API key + OAuth)"
+  },
+  {
+    "title": "GET /pets/{petId} with invalid id returns 400",
+    "category": "Negative & Error Handling",
+    "subcategory": "Invalid request bodies or headers"
+  },
+  {
+    "title": "PUT /pets/{petId} with malformed JSON returns 400",
+    "category": "Negative & Error Handling",
+    "subcategory": "Malformed JSON payloads"
+  },
+  {
+    "title": "PATCH /pets/{petId} returns 405",
+    "category": "Negative & Error Handling",
+    "subcategory": "Unsupported HTTP methods (PATCH, HEAD)"
+  },
+  {
+    "title": "PUT /pets/{petId} with invalid enum value returns 422",
+    "category": "Validation Rules",
+    "subcategory": "Invalid enum values"
+  },
+  {
+    "title": "PUT /pets/{petId} with extra fields returns 422",
+    "category": "Validation Rules",
+    "subcategory": "Unexpected or extra fields"
+  },
+  {
+    "title": "DELETE /pets/{petId} with invalid id returns 400",
+    "category": "Negative & Error Handling",
+    "subcategory": "Invalid request bodies or headers"
+  },
+  {
+    "title": "GET /pets/{petId} responds within 2 seconds",
+    "category": "Response Validation",
+    "subcategory": "Response time thresholds"
+  },
+  {
+    "title": "PUT /pets/{petId} with XSS payload returns 400/422",
+    "category": "Security & Edge Cases",
+    "subcategory": "XSS payloads"
+  },
+  {
+    "title": "POST /users creates a user",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "CRUD operations (POST)"
+  },
+  {
+    "title": "POST /users with missing required fields returns 400",
+    "category": "Validation Rules",
+    "subcategory": "Cross-field validation"
+  },
+  {
+    "title": "POST /users with extra fields returns 400/422",
+    "category": "Validation Rules",
+    "subcategory": "Unexpected or extra fields"
+  },
+  {
+    "title": "PATCH /users returns 405",
+    "category": "Negative & Error Handling",
+    "subcategory": "Unsupported HTTP methods (PATCH, HEAD)"
+  },
+  {
+    "title": "POST /users with malformed JSON returns 400",
+    "category": "Negative & Error Handling",
+    "subcategory": "Malformed JSON payloads"
+  },
+  {
+    "title": "POST /users with unsupported Content-Type returns 415",
+    "category": "Negative & Error Handling",
+    "subcategory": "Unsupported content types"
+  },
+  {
+    "title": "POST /users responds within 2 seconds",
+    "category": "Response Validation",
+    "subcategory": "Response time thresholds"
+  },
+  {
+    "title": "POST /users payload does not expose password in response",
+    "category": "Response Validation",
+    "subcategory": "Sensitive data checks"
+  },
+  {
+    "title": "POST /users with SQL injection in username returns 400/422",
+    "category": "Security & Edge Cases",
+    "subcategory": "SQL injection"
+  },
+  {
+    "title": "POST /users with deeply nested/large payload returns 400/422",
+    "category": "Security & Edge Cases",
+    "subcategory": "Large or deeply nested JSON payloads"
+  },
+  {
+    "title": "GET /users/login returns auth token for valid credentials",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "Positive test cases"
+  },
+  {
+    "title": "GET /users/login with missing/invalid credentials returns 400",
+    "category": "Authentication & Authorization",
+    "subcategory": "Missing credentials"
+  },
+  {
+    "title": "POST /users/login returns 405",
+    "category": "Negative & Error Handling",
+    "subcategory": "Unsupported HTTP methods (PATCH, HEAD)"
+  },
+  {
+    "title": "GET /users/login with missing parameters returns 400",
+    "category": "Validation Rules",
+    "subcategory": "Cross-field validation"
+  },
+  {
+    "title": "GET /users/login responds within 2 seconds",
+    "category": "Response Validation",
+    "subcategory": "Response time thresholds"
+  },
+  {
+    "title": "GET /users/login with XSS payload returns error",
+    "category": "Security & Edge Cases",
+    "subcategory": "XSS payloads"
+  },
+  {
+    "title": "Stress: GET /users/login triggers rate limit 429",
+    "category": "Performance & Rate Limiting",
+    "subcategory": "Rate limiting"
+  },
+  {
+    "title": "GET /pets returns a paged list",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "Pagination & bulk operations"
+  },
+  {
+    "title": "GET /pets/{petId} returns a pet or 404",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "CRUD operations (GET)"
+  },
+  {
+    "title": "POST /users creates and validates new user",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "CRUD operations (POST)"
+  },
+  {
+    "title": "GET /users/login returns token on success",
+    "category": "Functional & Endpoint Coverage",
+    "subcategory": "Positive test cases"
+  },
+  {
+    "title": "POST /pets missing authentication",
+    "category": "Authentication & Authorization",
+    "subcategory": "Missing credentials"
+  },
+  {
+    "title": "PUT /pets/{petId} missing api_key",
+    "category": "Authentication & Authorization",
+    "subcategory": "Missing credentials"
+  },
+  {
+    "title": "DELETE /pets/{petId} missing access token",
+    "category": "Authentication & Authorization",
+    "subcategory": "Missing credentials"
+  },
+  {
+    "title": "Malformed POST /pets payload",
+    "category": "Negative & Error Handling",
+    "subcategory": "Malformed JSON payloads"
+  },
+  {
+    "title": "Unsupported method HEAD /pets",
+    "category": "Negative & Error Handling",
+    "subcategory": "Unsupported HTTP methods (PATCH, HEAD)"
+  },
+  {
+    "title": "GET /pets/{petId} with invalid id returns error",
+    "category": "Negative & Error Handling",
+    "subcategory": "Invalid request bodies or headers"
+  },
+  {
+    "title": "POST /users with extra field invalid",
+    "category": "Validation Rules",
+    "subcategory": "Unexpected or extra fields"
+  },
+  {
+    "title": "POST /pets with invalid status enum",
+    "category": "Validation Rules",
+    "subcategory": "Invalid enum values"
+  },
+  {
+    "title": "GET /pets schema validation",
+    "category": "Response Validation",
+    "subcategory": "Schema validation (AJV)"
+  },
+  {
+    "title": "POST /users responds within 2 seconds",
+    "category": "Response Validation",
+    "subcategory": "Response time thresholds"
+  },
+  {
+    "title": "Create pet & user, user logs in",
+    "category": "Integration & Workflow Scenarios",
+    "subcategory": "Multi-entity interactions"
+  },
+  {
+    "title": "429 Too Many Requests for /pets",
+    "category": "Performance & Rate Limiting",
+    "subcategory": "Rate limiting"
+  },
+  {
+    "title": "SQL Injection in /pets name",
+    "category": "Security & Edge Cases",
+    "subcategory": "SQL injection"
+  },
+  {
+    "title": "CORS preflight /pets",
+    "category": "Security & Edge Cases",
+    "subcategory": "CORS and CSRF handling"
+  }
+]
