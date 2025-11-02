@@ -16,6 +16,7 @@ export interface GenerateTestsRequest {
 export interface GenerateTestsResponse {
   success: boolean;
   testFile: string;
+  mockServerFile?: string;
   model: string;
 }
 
@@ -23,7 +24,7 @@ export interface GenerateTestsResponse {
   providedIn: 'root'
 })
 export class TestGenerationService {
-  private apiUrl = 'http://localhost:3001/api';
+  private apiUrl = 'http://localhost:3000/api';
 
   constructor(private http: HttpClient) {}
 
@@ -47,10 +48,22 @@ export class TestGenerationService {
   }
 
   /**
+   * Save generated test file to disk
+   */
+  saveTestFile(testFile: string, fileName?: string): Observable<{ success: boolean; filePath: string }> {
+    return this.http.post<{ success: boolean; filePath: string }>(`${this.apiUrl}/save-test-file`, {
+      testFile,
+      fileName: fileName || 'generated-api.test.js'
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  /**
    * Check if API server is running
    */
   healthCheck(): Observable<boolean> {
-    return this.http.get<{ status: string }>('http://localhost:3001/health').pipe(
+    return this.http.get<{ status: string }>('http://localhost:3000/health').pipe(
       map(response => response.status === 'ok'),
       catchError(() => {
         console.warn('Test generation API server is not running');

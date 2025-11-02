@@ -257,8 +257,15 @@ export class GenerateStepComponent implements OnInit {
       next: (response) => {
         console.log('Test generation successful:', response.model);
 
-        // Store the generated test file in state
+        // Store the generated test file content in state
         this.state.generatedTestFile.set(response.testFile);
+
+        // Store the mock server file if present
+        if (response.mockServerFile) {
+          this.state.generatedMockServerFile.set(response.mockServerFile);
+          // Also store in localStorage for test runner component
+          localStorage.setItem('mockServerFile', response.mockServerFile);
+        }
 
         // Also keep the old generatedCases format for backward compatibility
         const cases = [{
@@ -268,12 +275,31 @@ export class GenerateStepComponent implements OnInit {
         }];
         this.state.generatedCases.set(cases);
 
-        this.state.isGenerating.set(false);
+        // NEW: Save test file to disk
+        this.testGenService.saveTestFile(response.testFile, 'generated-api.test.js').subscribe({
+          next: (saveResponse) => {
+            console.log('Test file saved to disk:', saveResponse.filePath);
+            // Update wizard state with actual file path
+            this.state.testFilePath.set(saveResponse.filePath);
 
-        // Navigate to test cases view
-        setTimeout(() => {
-          this.router.navigate([''], { queryParams: { step: 'test-cases' } });
-        }, 500);
+            this.state.isGenerating.set(false);
+
+            // Navigate to test cases view
+            setTimeout(() => {
+              this.router.navigate([''], { queryParams: { step: 'test-cases' } });
+            }, 500);
+          },
+          error: (saveError) => {
+            console.error('Failed to save test file:', saveError);
+            // Still allow navigation but log error
+            this.errorMessage.set('Test file generated but not saved to disk: ' + saveError.message);
+            this.state.isGenerating.set(false);
+
+            setTimeout(() => {
+              this.router.navigate([''], { queryParams: { step: 'test-cases' } });
+            }, 500);
+          }
+        });
       },
       error: (error) => {
         console.error('Test generation failed:', error);
