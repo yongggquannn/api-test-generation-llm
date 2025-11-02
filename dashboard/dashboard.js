@@ -129,6 +129,10 @@ function renderDashboard(report) {
 
   // --- Update Overview Cards ---
   const accuracy = totalTests > 0 ? ((totalPassed / totalTests) * 100).toFixed(2) : "0.00";
+  const totalTestsLabel = document.getElementById("totalTests");
+  if (totalTestsLabel) {
+    totalTestsLabel.innerText = totalTests;
+  }
   document.getElementById("accuracyVal").innerText = accuracy + "%";
   document.getElementById("passVal").innerText = totalPassed;
   document.getElementById("failVal").innerText = totalFailed;
@@ -168,6 +172,22 @@ function renderDashboard(report) {
   
   // API analysis
   const { endpointsMap, methodsMap, collectedDurations } = analyzeAPITests(categories);
+
+  //Update overview metrics 
+  const totalEndpoints = Object.keys(endpointsMap).filter(ep => ep !== "UNKNOWN").length;
+  document.getElementById("totalAPIs").innerText = totalEndpoints || 0;
+
+  if (collectedDurations.length > 0) {
+    const totalExec = collectedDurations.reduce((sum, val) => sum + val, 0);
+    const avgExec = totalExec / collectedDurations.length;
+
+    document.getElementById("avgExec").innerText = Math.round(avgExec) + " ms";
+    document.getElementById("totalExec").innerText = Math.round(totalExec) + " ms";
+  } else {
+    document.getElementById("avgExec").innerText = "-- ms";
+    document.getElementById("totalExec").innerText = "-- ms";
+  }
+
 
   // Optionally display these results in dedicated charts/sections
   if (typeof buildAPIAnalysisSections === "function") {
@@ -258,10 +278,10 @@ function applyFilters(categories) {
 
   shownCount.textContent = filteredTests.length;
 
-  // ✅ Update right summary cards based on filtered results
+  // Update right summary cards based on filtered results
   updateSummaryCards({ passed, failed, skipped });
 
-  // ✅ Add View Summary buttons
+  // Add View Summary buttons
   document.querySelectorAll(".view-btn").forEach(btn => {
     btn.addEventListener("click", e => {
       const testId = e.target.getAttribute("data-test-id");
