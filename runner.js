@@ -1,88 +1,163 @@
 const { runCLI } = require('jest');
 const fs = require("fs");
 const path = require("path");
+const dotenv = require("dotenv");
+const { BlobServiceClient } = require("@azure/storage-blob");
+//note: uninstall uuid and install uuid@8
 
-function categorizeCase(title) {
-  const lower = title.toLowerCase();
+dotenv.config();
 
-  if (
-    lower.includes("auth") ||
-    lower.includes("unauthorized") ||
-    lower.includes("forbidden") ||
-    lower.includes("xss") ||
-    lower.includes("sql") ||
-    lower.includes("injection") ||
-    lower.includes("bola")
-  ) {
-    return { category: "Security Tests", subcategory: "Authentication & Authorization" };
-  } else if (
-    lower.includes("error") ||
-    lower.includes("not found") ||
-    lower.includes("bad request") ||
-    lower.includes("404") ||
-    lower.includes("400") ||
-    lower.includes("401") ||
-    lower.includes("403") ||
-    lower.includes("deprecated") ||
-    lower.includes("json:api") ||
-    lower.includes("graphql")
-  ) {
-    return { category: "Usability & Standards Tests", subcategory: "Error handling / Standards compliance" };
-  } else if (
-    lower.includes("schema") ||
-    lower.includes("field") ||
-    lower.includes("type") ||
-    lower.includes("validation") ||
-    lower.includes("state transition") ||
-    lower.includes("accuracy")
-  ) {
-    return { category: "Data Validation Tests", subcategory: "Schema / Accuracy / State" };
-  } else {
-    if (lower.includes("happy path") || lower.includes("positive")) {
-      return { category: "Functional Tests", subcategory: "Positive" };
-    } else if (lower.includes("fail") || lower.includes("invalid") || lower.includes("error")) {
-      return { category: "Functional Tests", subcategory: "Negative" };
-    } else if (lower.includes("edge")) {
-      return { category: "Functional Tests", subcategory: "Edge Cases" };
-    } else if (
-      lower.includes("create") ||
-      lower.includes("update") ||
-      lower.includes("delete") ||
-      lower.includes("crud")
-    ) {
-      return { category: "Functional Tests", subcategory: "CRUD operations" };
-    } else if (
-      lower.includes("loan") ||
-      lower.includes("payment") ||
-      lower.includes("business")
-    ) {
-      return { category: "Functional Tests", subcategory: "Business logic validation" };
+// const categorizationFilePath = path.join(__dirname, "categorizedTests.json");
+const categorizationFilePath = path.join(__dirname, "4.1categorizedTests.json");
+// const categorizationFilePath = path.join(__dirname, "5categorizedTests.json");
+// const categorizationFilePath = path.join(__dirname, "grokcategorizedTests.json");
+// const categorizationFilePath = path.join(__dirname, "minicategorizedTests.json");
+
+// Add error handling for reading the categorization file
+let categorization = [];
+try {
+  if (fs.existsSync(categorizationFilePath)) {
+    const categorizationContent = fs.readFileSync(categorizationFilePath, "utf-8");
+    categorization = JSON.parse(categorizationContent);
+    if (!Array.isArray(categorization)) {
+      console.warn("categorizedTests.json does not contain an array, using empty array instead");
+      categorization = [];
     }
+  } else {
+    console.warn("categorizedTests.json file not found, using empty categorization");
   }
-
-  return { category: "Uncategorized", subcategory: "Unspecified" };
+} catch (error) {
+  console.warn("Error reading or parsing categorizedTests.json, using empty categorization:", error.message);
+  categorization = [];
 }
 
-async function runTests() {
+// *Azure Blob Storage setup*
+// let blobUrl = process.env.AZURE_BLOB_SAS_URL;
+// if (blobUrl.endsWith("/")) blobUrl = blobUrl.slice(0, -1);
+
+// let sasToken = process.env.AZURE_BLOB_SAS_TOKEN;
+// if (!sasToken.startsWith("?")) sasToken = "?" + sasToken;
+
+// const blobServiceClient = new BlobServiceClient(`${blobUrl}${sasToken}`);
+
+// async function downloadJsonFromAzure(blobName) {
+//   const containerName = blobUrl.split("/").pop();
+//   const containerClient = blobServiceClient.getContainerClient(containerName);
+//   const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+
+//   const downloadResponse = await blockBlobClient.download(0);
+//   const downloaded = await streamToString(downloadResponse.readableStreamBody);
+//   return JSON.parse(downloaded);
+// }
+
+// async function streamToString(readableStream) {
+//   return new Promise((resolve, reject) => {
+//     const chunks = [];
+//     readableStream.on("data", (data) => chunks.push(data.toString()));
+//     readableStream.on("end", () => resolve(chunks.join("")));
+//     readableStream.on("error", reject);
+//   });
+// }
+
+// async function uploadToAzureBlob(filePath, fileName) {
+//   try {
+//     const containerName = process.env.AZURE_BLOB_SAS_URL.split("/").pop();
+//     const containerClient = blobServiceClient.getContainerClient(containerName);
+
+//     const folderName = "engineoutput"; 
+//     const blobName = `${folderName}/${fileName}`;
+
+//     const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+//     const fileData = fs.readFileSync(filePath);
+
+//     await blockBlobClient.upload(fileData, fileData.length, {
+//       blobHTTPHeaders: {blobContentType: "application/json"}
+//     });
+
+//     console.log(`Uploaded to Azure Blob: ${blockBlobClient.url}`);
+//   } catch (error) {
+//     console.error("Error uploading to Azure Blob:", error.message);
+//   }
+// }
+
+function stripAnsi(str) {
+  if (typeof str !== "string") return str;
+  let cleanstr = str.replace(/\u001b\[.*?m/g, "");
+  cleanstr = cleanstr.replace(/\n/g, " ").replace(/\s+/g, " ").trim();
+  return cleanstr;
+}
+
+function cleanedTestTitle(fullName) {
+  const parts = fullName.split(" - ");
+  let cleanTitle = parts.length > 1 ? parts.slice(-1)[0] : fullName;
+  cleanTitle = cleanTitle.trim();
+  const shouldIndex = cleanTitle.indexOf("should");
+  if (shouldIndex !== -1) cleanTitle = cleanTitle.slice(shouldIndex);
+  return cleanTitle;
+}
+
+async function runTests(testNamePattern = undefined) {
   const projectRoot = __dirname;
+  const startTime = Date.now(); // Record start time
+
+  // console.log("Downloading categorizedTests.json from Azure Blob");
+  // const categorization = await downloadJsonFromAzure("categorisationoutput/categorizedTests.json");
+
+  const testCategoryMap = {};
+  categorization.forEach((test) => {
+    const cleanedTitle = cleanedTestTitle(test.title);
+    testCategoryMap[cleanedTitle] = {
+      category: test.category,
+      subcategory: test.subcategory
+    };
+  });
+
+  function categorizeCase(testFullName) {
+    const cleanedName = cleanedTestTitle(testFullName);
+    const matches = Object.keys(testCategoryMap).filter(test => cleanedName.includes(test));
+    if (matches.length > 0) {
+      const bestMatchTitle = matches.reduce((a, b) => a.length > b.length ? a : b);
+      // const bestMatchTitle = matches.reduce((a, b) => a.title.length > b.title.length ? a : b);
+      return testCategoryMap[bestMatchTitle];
+    }
+    return { category: "Uncategorized", subcategory: "General" };
+  }
 
   const jestConfig = {
     rootDir: projectRoot,
-    testMatch: ["<rootDir>/tests/api.test.js"],
+    // testMatch: ["<rootDir>/llm-feature/api.test.js"],
+    testMatch: ["<rootDir>/llm-feature/4.1.test.js"],
+    // testMatch: ["<rootDir>/llm-feature/5.test.js"],
+    // testMatch: ["<rootDir>/llm-feature/grok.test.js"],
+    // testMatch: ["<rootDir>/llm-feature/mini.test.js"],
     verbose: true,
     coverage: false,
-    runInBand: true
+    runInBand: true,
+    useStderr: false
   };
 
+   if (testNamePattern) {
+    jestConfig.testNamePattern = testNamePattern; // Use Jest's testNamePattern
+    console.log("Using testNamePattern:", testNamePattern);
+  }
+
+  console.log("Running tests with config:", JSON.stringify(jestConfig, null, 2));
+
   const { results } = await runCLI(jestConfig, [projectRoot]);
+  const endTime = Date.now(); // Record end time
+  const totalTime = endTime - startTime; // Total execution time in milliseconds
+
 
   console.log("Test run complete!");
   console.log(`Passed: ${results.numPassedTests}`);
   console.log(`Failed: ${results.numFailedTests}`);
   console.log(`Skipped: ${results.numPendingTests}`);
   console.log(`Total: ${results.numTotalTests}`);
+  console.log(`Total execution time: ${totalTime} ms`);
 
   const categorizedSummary = {};
+  let totalTestTime = 0;
+  let testCount = 0;
 
   results.testResults.forEach(testFile => {
     testFile.testResults.forEach(result => {
@@ -93,10 +168,34 @@ async function runTests() {
       }
 
       const entry = categorizedSummary[category][subcategory];
+      let  expectedResponseBody = null;
+      let actualResponseBody = null;
+      let failureMessages = null;
+      if (result.status === 'failed' && result.failureMessages.length > 0) {
+        failureMessages = result.failureMessages.map(stripAnsi);
+        const failure = failureMessages[0];
+        const matchExpected = failure.match(/Expected:\s*(.*)/);
+        const matchReceived = failure.match(/Received:\s*(.*)/);
+        if (matchExpected) expectedResponseBody = matchExpected[1].trim().replace(/^"|"$/g, "");
+        if (matchReceived) actualResponseBody = matchReceived[1].trim().replace(/^"|"$/g, "");
+      }
+      if (result.status === 'pending') {
+        expectedResponseBody = 'skipped';
+        actualResponseBody = 'skipped';
+      }
+
+      // const cleanedTitle = cleanedTestTitle(result.fullName);
+
+      // Calculate individual test duration
+      const testTime = result.duration || 0;
+      totalTestTime += testTime;
+      testCount++;
+
       entry.tests.push({
         title: result.fullName,
         status: result.status,
-        failureMessages: result.failureMessages || []
+        duration: testTime,
+        failureMessages: failureMessages || []
       });
 
       if (result.status === "passed") entry.passed++;
@@ -105,25 +204,57 @@ async function runTests() {
     });
   });
 
-  const outputPath = path.join(projectRoot, "testreport.json");
-  fs.writeFileSync(outputPath, JSON.stringify(categorizedSummary, null, 2));
+  // Calculate average time per test
+  const averageTimePerTest = testCount > 0 ? totalTestTime / testCount : 0;
+
+  // Create report with timing information
+  const reportWithTiming = {
+    summary: {
+      totalTests: results.numTotalTests,
+      passed: results.numPassedTests,
+      failed: results.numFailedTests,
+      skipped: results.numPendingTests,
+      totalTestTime: totalTestTime, // Total time for all tests
+      averageTimePerTest: averageTimePerTest, // Average time per test
+    },
+    categories: categorizedSummary
+  };
+
+  // const outputPath = path.join(projectRoot, "testreport.json");
+  const outputPath = path.join(projectRoot, "4.1testreport.json");
+  // const outputPath = path.join(projectRoot, "5testreport.json");
+  // const outputPath = path.join(projectRoot, "groktestreport.json");
+  // const outputPath = path.join(projectRoot, "minitestreport.json");
+  // fs.writeFileSync(outputPath, JSON.stringify(categorizedSummary, null, 2));
+  fs.writeFileSync(outputPath, JSON.stringify(reportWithTiming, null, 2));
   console.log(`Report saved to ${outputPath}`);
 
-  return categorizedSummary;
+  // console.log("Uploading test report to Azure Blob engineoutput folder");
+  // await uploadToAzureBlob(outputPath, "testreport.json");
+  
+  console.log("\n=== PERFORMANCE STATISTICS ===");
+  console.log(`Total time taken to run all test cases: ${totalTestTime} ms`);
+  console.log(`Average time taken per test case: ${averageTimePerTest.toFixed(2)} ms`);
+  console.log(`Total number of test cases executed: ${testCount}`);
+
+  return reportWithTiming;
 }
 
+const args = process.argv.slice(2); // Remove 'node' and script name
+let testNamePattern = undefined; // Default to run all tests in the file
 
-//   return results.testResults.map(test => ({
-//     file: test.testFilePath,
-//     status: test.testResults ? (test.testResults.some(t => t.status === 'failed') ? 'failed' : 'passed') : 'unknown',
-//     assertionResults: test.testResults ? test.testResults.map(result => ({
-//       title: result.fullName,
-//       status: result.status,
-//       failureMessages: result.failureMessages || []
-//     })) : []
-//   }));
-// }
+if (args.length > 0) {
+  // Assume the first argument is the testNamePattern (regex)
+  testNamePattern = args[0];
+  console.log("Running tests matching pattern:", testNamePattern);
+} else {
+  console.log("Running full test suite in default file.");
+}
 
-runTests().then(report => {
+runTests(testNamePattern).then(report => {
   console.log("Detailed Report:", JSON.stringify(report, null, 2));
+})
+.catch(err => {
+  console.error("Error running tests:", err);
+  process.exit(1);
 });

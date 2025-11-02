@@ -8,6 +8,33 @@ npm install
 npm run build
 ```
 
+## Running the Backend API Server
+
+The backend API server provides LLM-powered test generation endpoints for the Angular application.
+
+### Start the Backend Server
+```bash
+npm run api:server
+```
+
+The API server will start on `http://localhost:3001` (or the port specified in your `.env` file).
+
+**Available Endpoints:**
+- `GET /health` - Health check
+- `GET /api/models` - List available LLM models
+- `POST /api/generate-tests` - Generate Jest tests from OpenAPI spec
+
+### Environment Setup
+Create a `.env` file in the project root with your Azure OpenAI credentials:
+
+```bash
+AZURE_API_KEY=your_azure_openai_api_key
+AZURE_ENDPOINT=https://your-resource.openai.azure.com
+AZURE_API_VERSION=2024-02-15-preview
+AZURE_DEPLOYMENT=your_deployment_name
+API_PORT=3001
+```
+
 ## Running the Angular Application
 
 ### Development Mode (Web Browser)
@@ -16,6 +43,15 @@ Run the Angular app in development mode with live reload:
 npm run ng:serve
 ```
 The application will be available at `http://localhost:4200/`
+
+**For full functionality, run both servers:**
+```bash
+# Terminal 1 - Backend API
+npm run api:server
+
+# Terminal 2 - Frontend Angular App
+npm run ng:serve
+```
 
 ### Production Build (Angular Only)
 Build the Angular app for production:
@@ -241,7 +277,7 @@ We are following feature-based development. To find out more, click [here](https
      - What does this PR do?
      - Why are we doing this?
 
-## Initiliase Generation of Test Cases
+## Initialise Generation of Test Cases
 
 1. Install Packages
 
@@ -250,23 +286,39 @@ We are following feature-based development. To find out more, click [here](https
   npm run build
   ```
 
-2. Run Testgen File
+2. Configure Environment
 
-  - Refer to the .env.example file for the api key templates
+  - Refer to the .env.example file for the API key templates
+  - Ensure all required Azure/OpenAI credentials are set
 
-  ```shell
-  node testgen.js
-  ```
-  
-  - Test cases will be saved to api.test.js
+3. Run Testgen File with Model Selection
 
-3. Running Testgen File for each model
-
-  - Run testgen-__ file for respective model
+  Navigate to the `llm-feature` directory and run:
 
   ```shell
-  // Generate test cases using gpt 4.1  
-  node testgen-4.1.js
+  cd llm-feature
+  node testgen.mjs <model>
   ```
 
-  - Test cases will be saved to {modelname}.test.js
+  **Available Models:**
+  - `4.1` - GPT-4.1
+  - `grok` - Grok
+  - `mini` - O3-Mini
+  - `5` - GPT-5
+
+  **Examples:**
+  ```shell
+  # Generate test cases using GPT-4.1
+  node testgen.mjs 4.1
+
+  # Generate test cases using Grok
+  node testgen.mjs grok
+
+  # Generate test cases using O3-Mini
+  node testgen.mjs mini
+
+  # Generate test cases using GPT-5
+  node testgen.mjs 5
+  ```
+
+  - Test cases will be saved to `{modelname}.test.js` in the `llm-feature` directory

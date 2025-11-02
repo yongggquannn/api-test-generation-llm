@@ -22,7 +22,8 @@
     "ng:build": "ng build",
     "ng:watch": "ng build --watch --configuration development",
     "ng:test": "ng test",
-    "serve:ssr:ang-electron": "node dist/ang-electron/server/server.mjs"
+    "serve:ssr:ang-electron": "node dist/ang-electron/server/server.mjs",
+    "api:server": "node server/testgen-api.js"
   },
   "keywords": [
     "OpenAPI",
@@ -53,11 +54,12 @@
     "js-yaml": "^4.1.0",
     "openai": "^5.23.2",
     "rxjs": "~7.8.0",
-    "zone.js": "~0.14.3"
+    "zone.js": "~0.14.3",
+    "uuid": "^8.3.2"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "^17.3.17",
-    "@angular/cli": "^17.3.17",
+    "@angular-devkit/build-angular": "^20.3.8",
+    "@angular/cli": "^20.3.8",
     "@angular/compiler-cli": "^17.3.0",
     "@types/jasmine": "~5.1.0",
     "@types/jest": "^30.0.0",

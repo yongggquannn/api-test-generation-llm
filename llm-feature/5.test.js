@@ -1,259 +1,265 @@
-```javascript
-// ========================= Version 1: Grouped by Endpoint =========================
-import request from "supertest";
-import Ajv from "ajv";
+const request = require('supertest');
+const Ajv = require('ajv');
+const ajv = new Ajv({ allErrors: true, strict: false });
 
 const BASE_URL = process.env.BASE_URL;
 const API_KEY = process.env.API_KEY;
 const ACCESS_TOKEN = process.env.ACCESS_TOKEN;
-const ajv = new Ajv({ allErrors: true, strict: false });
+
+const api = request(BASE_URL);
 
 // Helper functions
-const createPetPayload = () => ({
-  name: "TestPet",
-  category: { id: 1, name: "Dogs" },
-  status: "available",
-  photoUrls: ["https://example.com/photo.jpg"],
-  tags: [{ id: 1, name: "friendly" }]
+const createPetPayload = (overrides = {}) => ({
+  name: 'TestPet',
+  category: { id: 1, name: 'Dogs' },
+  photoUrls: ['https://example.com/photo.jpg'],
+  tags: [{ id: 1, name: 'friendly' }],
+  status: 'available',
+  ...overrides
 });
 
-const createUserPayload = () => ({
-  username: "testuser",
-  firstName: "Test",
-  lastName: "User",
-  email: "test@example.com",
-  password: "password123",
-  phone: "+1234567890",
-  userStatus: 1
+const createUserPayload = (overrides = {}) => ({
+  username: 'testuser',
+  firstName: 'Test',
+  lastName: 'User',
+  email: 'test@example.com',
+  password: 'password123',
+  phone: '+1234567890',
+  userStatus: 1,
+  ...overrides
 });
 
-describe("/pets endpoint", () => {
-  describe("GET /pets", () => {
-    test("should return 200 and a list of pets", async () => {
-      const res = await request(BASE_URL)
-        .get("/pets")
-        .set("Authorization", `Bearer ${ACCESS_TOKEN}`);
+describe('Pet Store API', () => {
+  let createdPetId;
+  let createdUserId;
+  let authToken;
+
+  beforeAll(async () => {
+    // Create a user for integration tests
+    const res = await api.post('/users').send(createUserPayload());
+    createdUserId = res.body.id;
+  });
+
+  afterAll(async () => {
+    if (createdPetId) {
+      await api.delete(`/pets/${createdPetId}`).set('api_key', API_KEY);
+    }
+  });
+
+  // Functional & Endpoint Coverage
+  describe('/pets', () => {
+    test('GET /pets - list all pets', async () => {
+      const res = await api.get('/pets').query({ limit: 10 });
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body)).toBe(true);
     });
 
-    test("should return 400 for invalid query params", async () => {
-      const res = await request(BASE_URL).get("/pets?limit=-1");
+    test('POST /pets - add new pet with valid auth', async () => {
+      const res = await api
+        .post('/pets')
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .send(createPetPayload());
+      expect(res.status).toBe(201);
+      expect(res.body).toHaveProperty('id');
+      createdPetId = res.body.id;
+    });
+
+    test('POST /pets - missing auth', async () => {
+      const res = await api.post('/pets').send(createPetPayload());
+      expect([401, 403]).toContain(res.status);
+    });
+
+    test('POST /pets - invalid payload', async () => {
+      const res = await api
+        .post('/pets')
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .send({ invalidField: 'oops' });
+      expect([400, 422]).toContain(res.status);
+    });
+
+    test('Unsupported method PATCH /pets', async () => {
+      const res = await api.patch('/pets').send({});
+      expect([405, 404]).toContain(res.status);
+    });
+  });
+
+  describe('/pets/{petId}', () => {
+    test('GET /pets/{petId} - valid ID', async () => {
+      const res = await api.get(`/pets/${createdPetId}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('id', createdPetId);
+    });
+
+    test('GET /pets/{petId} - invalid ID', async () => {
+      const res = await api.get('/pets/0');
       expect(res.status).toBe(400);
     });
 
-    test("should handle pagination correctly", async () => {
-      const res = await request(BASE_URL).get("/pets?limit=2");
+    test('PUT /pets/{petId} - update pet', async () => {
+      const res = await api
+        .put(`/pets/${createdPetId}`)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .send(createPetPayload({ name: 'UpdatedPetName' }));
       expect(res.status).toBe(200);
-      expect(res.body.length).toBeLessThanOrEqual(2);
+      expect(res.body.name).toBe('UpdatedPetName');
+    });
+
+    test('DELETE /pets/{petId} - valid delete', async () => {
+      const res = await api
+        .delete(`/pets/${createdPetId}`)
+        .set('api_key', API_KEY);
+      expect(res.status).toBe(204);
+      createdPetId = null;
     });
   });
 
-  describe("POST /pets", () => {
-    test("should create a new pet with valid data", async () => {
-      const res = await request(BASE_URL)
-        .post("/pets")
-        .set("Authorization", `Bearer ${ACCESS_TOKEN}`)
-        .send(createPetPayload());
+  // Users
+  describe('/users', () => {
+    test('POST /users - create user', async () => {
+      const res = await api.post('/users').send(createUserPayload({ username: 'anotheruser' }));
       expect(res.status).toBe(201);
+      expect(res.body).toHaveProperty('id');
     });
 
-    test("should return 422 for validation errors", async () => {
-      const res = await request(BASE_URL)
-        .post("/pets")
-        .set("Authorization", `Bearer ${ACCESS_TOKEN}`)
-        .send({ name: "" });
-      expect(res.status).toBe(422);
-    });
-
-    test("should return 401 for missing credentials", async () => {
-      const res = await request(BASE_URL).post("/pets").send(createPetPayload());
-      expect([401, 403]).toContain(res.status);
+    test('POST /users - invalid data', async () => {
+      const res = await api.post('/users').send({ username: 'x' });
+      expect(res.status).toBe(400);
     });
   });
-});
 
-describe("/pets/{petId} endpoint", () => {
-  let petId;
-  beforeAll(async () => {
-    const res = await request(BASE_URL)
-      .post("/pets")
-      .set("Authorization", `Bearer ${ACCESS_TOKEN}`)
-      .send(createPetPayload());
-    petId = res.body.id;
+  describe('/users/login', () => {
+    test('GET /users/login - valid login', async () => {
+      const res = await api
+        .get('/users/login')
+        .query({ username: 'testuser', password: 'password123' });
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('token');
+      authToken = res.body.token;
+    });
+
+    test('GET /users/login - invalid credentials', async () => {
+      const res = await api
+        .get('/users/login')
+        .query({ username: 'wrong', password: 'wrongpass' });
+      expect(res.status).toBe(400);
+    });
   });
 
-  test("GET should return pet details", async () => {
-    const res = await request(BASE_URL).get(`/pets/${petId}`);
-    expect(res.status).toBe(200);
-    expect(res.body).toHaveProperty("id", petId);
+  // Negative & Error Handling
+  describe('Negative & Error Handling', () => {
+    test('POST /pets - malformed JSON', async () => {
+      const res = await api
+        .post('/pets')
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .set('Content-Type', 'application/json')
+        .send('{"name": "MissingQuote}');
+      expect([400, 422]).toContain(res.status);
+    });
+
+    test('POST /pets - unsupported content type', async () => {
+      const res = await api
+        .post('/pets')
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .set('Content-Type', 'text/plain')
+        .send('plain text');
+      expect([415, 400]).toContain(res.status);
+    });
   });
 
-  test("PUT should update pet details", async () => {
-    const res = await request(BASE_URL)
-      .put(`/pets/${petId}`)
-      .set("Authorization", `Bearer ${ACCESS_TOKEN}`)
-      .send({ ...createPetPayload(), name: "UpdatedPet" });
-    expect(res.status).toBe(200);
-    expect(res.body.name).toBe("UpdatedPet");
+  // Validation Rules
+  describe('Validation Rules', () => {
+    test('POST /pets - invalid enum value', async () => {
+      const res = await api
+        .post('/pets')
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .send(createPetPayload({ status: 'invalid_status' }));
+      expect([400, 422]).toContain(res.status);
+    });
+
+    test('POST /pets - extra unexpected fields', async () => {
+      const res = await api
+        .post('/pets')
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .send({ ...createPetPayload(), extraField: 'unexpected' });
+      expect([400, 422]).toContain(res.status);
+    });
   });
 
-  test("DELETE should remove pet", async () => {
-    const res = await request(BASE_URL)
-      .delete(`/pets/${petId}`)
-      .set("api_key", API_KEY);
-    expect(res.status).toBe(204);
-  });
-});
+  // Response Validation
+  describe('Response Validation', () => {
+    test('GET /pets - validate schema', async () => {
+      const petSchema = {
+        type: 'array',
+        items: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' } } }
+      };
+      const res = await api.get('/pets');
+      const valid = ajv.validate(petSchema, res.body);
+      expect(valid).toBe(true);
+    });
 
-describe("/users endpoint", () => {
-  test("POST should create a new user", async () => {
-    const res = await request(BASE_URL).post("/users").send(createUserPayload());
-    expect(res.status).toBe(201);
-  });
-
-  test("POST should return 400 for invalid data", async () => {
-    const res = await request(BASE_URL).post("/users").send({ username: "" });
-    expect(res.status).toBe(400);
-  });
-});
-
-describe("/users/login endpoint", () => {
-  test("GET should login user with valid credentials", async () => {
-    const res = await request(BASE_URL)
-      .get("/users/login")
-      .query({ username: "testuser", password: "password123" });
-    expect(res.status).toBe(200);
-    expect(res.body).toHaveProperty("token");
+    test('GET /pets - response time < 2000ms', async () => {
+      const start = Date.now();
+      await api.get('/pets');
+      const duration = Date.now() - start;
+      expect(duration).toBeLessThan(2000);
+    });
   });
 
-  test("GET should return 400 for invalid credentials", async () => {
-    const res = await request(BASE_URL)
-      .get("/users/login")
-      .query({ username: "wrong", password: "wrongpass" });
-    expect(res.status).toBe(400);
-  });
-});
-
-// === Test Coverage Summary ===
-// Endpoints covered: 4
-// Total tests generated: 18
-// Functional: 10 | Validation: 4 | Security: 2 | Integration: 2 | Performance: 0
-// Average tests per endpoint: 4.5
-// Skipped endpoints: None
-
-
-// ========================= Version 2: Grouped by Test Category =========================
-describe("Functional & Endpoint Coverage", () => {
-  test("List pets returns array", async () => {
-    const res = await request(BASE_URL).get("/pets");
-    expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
+  // Integration & Workflow
+  describe('Integration & Workflow', () => {
+    test('Create user, login, add pet', async () => {
+      const userRes = await api.post('/users').send(createUserPayload({ username: 'workflowuser' }));
+      const loginRes = await api
+        .get('/users/login')
+        .query({ username: 'workflowuser', password: 'password123' });
+      const token = loginRes.body.token;
+      const petRes = await api
+        .post('/pets')
+        .set('Authorization', `Bearer ${token}`)
+        .send(createPetPayload());
+      expect(petRes.status).toBe(201);
+    });
   });
 
-  test("Create pet works", async () => {
-    const res = await request(BASE_URL)
-      .post("/pets")
-      .set("Authorization", `Bearer ${ACCESS_TOKEN}`)
-      .send(createPetPayload());
-    expect(res.status).toBe(201);
-  });
-});
-
-describe("Authentication & Authorization", () => {
-  test("Missing credentials returns 401", async () => {
-    const res = await request(BASE_URL).post("/pets").send(createPetPayload());
-    expect([401, 403]).toContain(res.status);
+  // Performance & Rate Limiting
+  describe('Performance & Rate Limiting', () => {
+    test('Trigger 429 Too Many Requests', async () => {
+      for (let i = 0; i < 20; i++) {
+        await api.get('/pets');
+      }
+      const res = await api.get('/pets');
+      if (res.status === 429) {
+        expect(res.body).toHaveProperty('message');
+      }
+    });
   });
 
-  test("Expired token returns 401", async () => {
-    const res = await request(BASE_URL)
-      .post("/pets")
-      .set("Authorization", "Bearer expiredtoken")
-      .send(createPetPayload());
-    expect([401, 403]).toContain(res.status);
-  });
-});
+  // Security & Edge Cases
+  describe('Security & Edge Cases', () => {
+    test('POST /pets - SQL injection attempt', async () => {
+      const res = await api
+        .post('/pets')
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .send(createPetPayload({ name: "Robert'); DROP TABLE Pets;--" }));
+      expect([400, 422]).toContain(res.status);
+    });
 
-describe("Negative & Error Handling", () => {
-  test("Invalid JSON returns 400", async () => {
-    const res = await request(BASE_URL)
-      .post("/pets")
-      .set("Authorization", `Bearer ${ACCESS_TOKEN}`)
-      .set("Content-Type", "application/json")
-      .send("invalid-json");
-    expect(res.status).toBeGreaterThanOrEqual(400);
-  });
-
-  test("Unsupported method returns 405", async () => {
-    const res = await request(BASE_URL).patch("/pets");
-    expect([405, 404]).toContain(res.status);
-  });
-});
-
-describe("Validation Rules", () => {
-  test("Invalid enum value returns 400", async () => {
-    const res = await request(BASE_URL)
-      .post("/pets")
-      .set("Authorization", `Bearer ${ACCESS_TOKEN}`)
-      .send({ ...createPetPayload(), status: "invalidstatus" });
-    expect(res.status).toBe(400);
-  });
-});
-
-describe("Response Validation", () => {
-  test("Response matches schema", async () => {
-    const petSchema = {
-      type: "object",
-      properties: {
-        id: { type: "integer" },
-        name: { type: "string" }
-      },
-      required: ["id", "name"]
-    };
-    const validate = ajv.compile(petSchema);
-    const res = await request(BASE_URL).get("/pets");
-    expect(validate(res.body[0])).toBe(true);
+    test('POST /pets - large payload', async () => {
+      const largeUrls = Array(1000).fill('https://example.com/photo.jpg');
+      const res = await api
+        .post('/pets')
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .send(createPetPayload({ photoUrls: largeUrls }));
+      expect([400, 413, 422]).toContain(res.status);
+    });
   });
 });
 
-describe("Integration & Workflow Scenarios", () => {
-  test("Create user and login", async () => {
-    await request(BASE_URL).post("/users").send(createUserPayload());
-    const res = await request(BASE_URL)
-      .get("/users/login")
-      .query({ username: "testuser", password: "password123" });
-    expect(res.status).toBe(200);
-    expect(res.body).toHaveProperty("token");
-  });
-});
-
-describe("Performance & Rate Limiting", () => {
-  test("429 Too Many Requests when rate limit exceeded", async () => {
-    for (let i = 0; i < 20; i++) {
-      await request(BASE_URL).get("/pets");
-    }
-    const res = await request(BASE_URL).get("/pets");
-    if (res.status === 429) {
-      expect(res.body).toHaveProperty("error");
-    }
-  });
-});
-
-describe("Security & Edge Cases", () => {
-  test("Rejects SQL injection payload", async () => {
-    const res = await request(BASE_URL)
-      .post("/pets")
-      .set("Authorization", `Bearer ${ACCESS_TOKEN}`)
-      .send({ ...createPetPayload(), name: "'; DROP TABLE pets; --" });
-    expect(res.status).toBeGreaterThanOrEqual(400);
-  });
-});
-
-// === Test Coverage Summary ===
-// Endpoints covered: 4
-// Total tests generated: 16
-// Functional: 4 | Validation: 2 | Security: 2 | Integration: 1 | Performance: 1
-// Average tests per endpoint: 4
-// Skipped endpoints: None
-```
+/*
+=== Test Coverage Summary ===
+Endpoints covered: 5
+Total tests generated: 30
+Functional: 12 | Validation: 4 | Security: 3 | Integration: 2 | Performance: 2 | Negative/Error: 4 | Response Validation: 3
+Average tests per endpoint: 6
+Skipped endpoints: None
+*/

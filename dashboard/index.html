@@ -154,6 +154,7 @@
           </div>
         </div>
         <div style="margin-top:14px; display:flex; gap:12px;">
+          
           <div class="overview-card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div><strong id="totalAPIs">--</strong><div class="small">APIs Tested</div></div>
@@ -161,6 +162,7 @@
             </div>
             <div class="small">How many distinct endpoints were covered by generated tests.</div>
           </div>
+
           <div class="overview-card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div><strong id="avgExec">-- ms</strong><div class="small">Avg Exec Time</div></div>
@@ -168,6 +170,7 @@
             </div>
             <div class="small">Average response-time estimate derived from last run (simulated).</div>
           </div>
+
           <div class="overview-card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div><strong id="coverageVal">--</strong><div class="small">Coverage (test count)</div></div>
@@ -175,14 +178,18 @@
             </div>
             <div class="small">Quick trend of test count over recent builds.</div>
           </div>
+
+          <div class="overview-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div><strong id="totalExec">-- ms</strong><div class="small">Total exec time</div></div>
+              <canvas id="sparkTotalExec" class="sparkline"></canvas>
+            </div>
+            <div class="small">Sum of execution times for tests in the last run (if available).</div>
+          </div>
+
         </div>
       </div>
 
-      <div style="width:360px;" class="card">
-        <h3 style="margin:0 0 8px 0">Model Snapshot</h3>
-        <div id="modelSnapshot" style="display:flex; flex-direction:column; gap:8px;"></div>
-        <div class="sub">Top-performing models by accuracy and performance score. Use the Model Comparison tab for deeper analysis.</div>
-      </div>
     </div>
 
     <div class="card" style="margin-top:14px;">
@@ -386,6 +393,14 @@
   </div>
 </div>
 
+  <!-- Model Comparison -->
+  <div id="ModelComparison" class="tabcontent">
+    <h3>🔀 Multi-Model Comparison</h3>
+    <div class="card" style="margin-top:12px;">
+      <canvas id="modelCompareChart" height="200"></canvas>
+      <div class="sub">Compare accuracy and performance scores across models. Use this to pick a primary generator for API tests.</div>
+    </div>
+  </div>
 
   <script src="./dashboard.js"></script>
   <script>

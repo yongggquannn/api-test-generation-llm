@@ -1,6 +1,10 @@
 let testReport = {};
 let llmRadarChart = null;
 let modelCompareChart = null;
+let endpointPerfChart = null;
+let methodPassChart = null;
+let assertionsChart = null;
+let topFailedChart = null;
 
 
 //load dashboard
@@ -14,7 +18,6 @@ async function loadDashboard() {
     alert('Check console log for specific error');
   }
 }
-
 
 
 
@@ -190,8 +193,6 @@ function renderDashboard(report) {
     });
   }
 
-
-
 }
 
 
@@ -270,7 +271,7 @@ function applyFilters(categories) {
   });
 }
 
-
+//summary panel for indiv test cases 
 function showSummaryPanel(test) {
   const panel = document.getElementById("summaryModal");
   const details = document.getElementById("summaryDetails");
@@ -356,7 +357,7 @@ function showSummaryPanel(test) {
 }
 
 
-
+// basic summary 
 function updateSummaryCards(summary = {}) {
   const passed = summary.passed ?? 0;
   const failed = summary.failed ?? 0;
@@ -369,158 +370,180 @@ function updateSummaryCards(summary = {}) {
 
 
 // -------------------------
-// --- LLM Evaluation ---
+// --- API Analysis Section Builder ---
 // -------------------------
-function setupLLMEvaluation(report) {
-  const llmCtx = document.getElementById("llmRadarChart").getContext("2d");
-  const modelSelector = document.getElementById("llmModelSelect");
-  const viewToggle = document.getElementById("llmViewToggle");
+function buildAPIAnalysisSections(report, endpointsMap, methodsMap) {
+  // Section 1 is the existing table; we keep it as-is.
 
-  // --- Example: Extract models dynamically if available in JSON ---
-  const llmEvalData = report.LLM_Evaluation || {
-    "Model A": [85, 90, 88, 80, 84, 87],
-    "Model B": [78, 85, 90, 83, 82, 79],
-    "Model C": [88, 92, 86, 85, 89, 90]
+  // Section 2: Endpoint-wise Performance Comparison
+  buildEndpointPerformance(endpointsMap);
+
+  // Section 3: Method Type pass rate
+  buildMethodTypePassRate(methodsMap);
+
+  // Section 4: Assertions (Passed vs Failed) based on failureMessages presence
+  buildAssertionsChart(report);
+
+  // Section 5: Top Failed Endpoints
+  buildTopFailedEndpoints(endpointsMap);
+
+  // default show API summary
+  showAPISection('apiSummary');
+}
+
+function showAPISection(key) {
+  const sections = {
+    apiSummary: 'apiSummarySection',
+    endpointPerf: 'endpointPerfSection',
+    methodPassRate: 'methodPassRateSection',
+    assertions: 'assertionsSection',
+    topFailed: 'topFailedSection'
   };
-  const metrics = ["Helpfulness", "Alignment", "Safety", "Factual Accuracy", "Robustness", "Completeness"];
-  const modelColors = {
-    "Model A": { bg: "rgba(33, 150, 243, 0.2)", border: "rgba(33, 150, 243, 1)" },
-    "Model B": { bg: "rgba(76, 175, 80, 0.2)", border: "rgba(76, 175, 80, 1)" },
-    "Model C": { bg: "rgba(255, 99, 132, 0.2)", border: "rgba(255, 99, 132, 1)" }
-  };
-
-  modelSelector.innerHTML = Object.keys(llmEvalData).map(m => `<option value="${m}">${m}</option>`).join("");
-  llmRadarChart = createRadarChart(llmCtx, metrics, "Model A", llmEvalData["Model A"], modelColors["Model A"]);
-
-  modelSelector.addEventListener("change", () => {
-    if (!viewToggle.checked) {
-      const selected = modelSelector.value;
-      updateRadarChartMulti(llmRadarChart, metrics, [{
-        label: selected,
-        data: llmEvalData[selected],
-        backgroundColor: modelColors[selected].bg,
-        borderColor: modelColors[selected].border,
-        borderWidth: 2,
-        fill: true
-      }]);
-    }
+  Object.values(sections).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
   });
+  const sel = sections[key] || sections['apiSummary'];
+  const showEl = document.getElementById(sel);
+  if (showEl) showEl.style.display = 'block';
+}
 
-  viewToggle.addEventListener("change", (e) => {
-    if (e.target.checked) {
-      const datasets = Object.entries(llmEvalData).map(([model, values]) => ({
-        label: model,
-        data: values,
-        fill: true,
-        backgroundColor: modelColors[model]?.bg || "rgba(0,0,0,0.1)",
-        borderColor: modelColors[model]?.border || "rgba(0,0,0,0.5)",
-        borderWidth: 2
-      }));
-      updateRadarChartMulti(llmRadarChart, metrics, datasets);
+// --- Section 2: endpoint performance chart (uses durations if available, else falls back to pass rate) ---
+function buildEndpointPerformance(endpointsMap) {
+  const labels = [];
+  const avgDurations = [];
+  const passRates = [];
+
+  Object.entries(endpointsMap).forEach(([ep, data]) => {
+    labels.push(ep);
+    if (data.durations && data.durations.length > 0) {
+      const avg = data.durations.reduce((s,v)=>s+v,0) / data.durations.length;
+      avgDurations.push(Math.round(avg));
+      passRates.push(null);
     } else {
-      const selected = modelSelector.value;
-      updateRadarChartMulti(llmRadarChart, metrics, [{
-        label: selected,
-        data: llmEvalData[selected],
-        backgroundColor: modelColors[selected].bg,
-        borderColor: modelColors[selected].border,
-        borderWidth: 2,
-        fill: true
-      }]);
+      avgDurations.push(null); // no timing data
+      const total = data.passed + data.failed + data.skipped;
+      const pr = total > 0 ? Math.round((data.passed / total) * 100) : 0;
+      passRates.push(pr);
     }
   });
-}
 
-function createRadarChart(ctx, labels, label, data, colors) {
-  return new Chart(ctx, {
-    type: "radar",
-    data: { labels, datasets: [{ label, data, backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 2, fill: true }] },
-    options: { responsive: true, scales: { r: { suggestedMin: 0, suggestedMax: 100 } }, plugins: { legend: { position: "top" } } }
-  });
-}
-
-function updateRadarChartMulti(chart, labels, datasets) {
-  chart.data.labels = labels;
-  chart.data.datasets = datasets;
-  chart.update();
-}
-
-// -------------------------
-// --- Model Comparison ---
-// -------------------------
-function renderModelComparison(report) {
-  const ctx = document.getElementById("modelCompareChart").getContext("2d");
-
-  // Example: Dynamically extract models & metrics if provided
-  const models = report.Model_Comparison?.models || ["Model A", "Model B", "Model C"];
-  const scores = report.Model_Comparison?.scores || [78, 82, 75];
-  const accuracies = report.Model_Comparison?.accuracies || [91, 88, 84];
-
-  modelCompareChart = new Chart(ctx, {
-    type: "bar",
+  const ctx = document.getElementById('endpointPerfChart').getContext('2d');
+  if (endpointPerfChart) endpointPerfChart.destroy();
+  endpointPerfChart = new Chart(ctx, {
+    type: 'bar',
     data: {
-      labels: models,
+      labels,
       datasets: [
-        { label: "Performance Score", data: scores, backgroundColor: "#2196F3" },
-        { label: "Accuracy (%)", data: accuracies, backgroundColor: "#4CAF50" }
+        { label: 'Avg duration (ms)', data: avgDurations, backgroundColor: '#4CAF50' },
+        { label: 'Pass rate (%)', data: passRates, backgroundColor: '#2196F3' }
       ]
     },
     options: {
       responsive: true,
-      plugins: { legend: { display: true, position: "top" } },
-      scales: { y: { beginAtZero: true, max: 100 } }
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        y: { beginAtZero: true }
+      }
     }
   });
 }
 
-// -------------------------
-// --- Error Insights ---
-// -------------------------
-function renderErrorInsights(report) {
-  const totalPassed = Object.values(report).flatMap(cat =>
-    Object.values(cat).flatMap(sub => sub.tests.filter(t => t.status === 'passed'))
-  ).length;
-  const totalFailed = Object.values(report).flatMap(cat =>
-    Object.values(cat).flatMap(sub => sub.tests.filter(t => t.status === 'failed'))
-  ).length;
-  const totalTests = totalPassed + totalFailed;
-  const errorRate = totalTests > 0 ? ((totalFailed / totalTests) * 100).toFixed(2) : 0;
-  document.getElementById("errorRateVal").innerText = errorRate + "%";
+// --- Section 3: method type pass rate (GET/POST/PUT/DELETE) ---
+function buildMethodTypePassRate(methodsMap) {
+  // focus ordering: GET/POST/PUT/DELETE, include OTHER if present
+  const order = ['GET','POST','PUT','DELETE','OTHER'];
+  const labels = [];
+  const passPercents = [];
+  const passCounts = [];
+  const failCounts = [];
 
-  const errorTypes = ["Validation Error", "Auth Error", "Timeout", "Server Error", "Unknown"];
-  const errorCounts = [3, 5, 1, 2, 1]; // simulated
-
-  const ctx1 = document.getElementById("errorTypeChart")?.getContext("2d");
-  const ctx2 = document.getElementById("failedEndpointsChart")?.getContext("2d");
-  const ctx3 = document.getElementById("trendChart")?.getContext("2d");
-
-  if (ctx1) new Chart(ctx1, {
-    type: "bar",
-    data: { labels: errorTypes, datasets: [{ label: "Failures", data: errorCounts, backgroundColor: "#ef4444" }] },
-    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  order.forEach(m => {
+    if (methodsMap[m]) {
+      const d = methodsMap[m];
+      const total = d.passed + d.failed + d.skipped;
+      const pr = total > 0 ? Math.round((d.passed / total) * 100) : 0;
+      labels.push(m);
+      passPercents.push(pr);
+      passCounts.push(d.passed);
+      failCounts.push(d.failed);
+    }
   });
 
-  if (ctx2) new Chart(ctx2, {
-    type: "bar",
+  const ctx = document.getElementById('methodPassChart').getContext('2d');
+  if (methodPassChart) methodPassChart.destroy();
+  methodPassChart = new Chart(ctx, {
+    type: 'bar',
     data: {
-      labels: ["GET /customers", "POST /customers", "PUT /customers/{id}", "DELETE /customers/{id}"],
-      datasets: [{ label: "Failure Count", data: [2, 1, 3, 2], backgroundColor: "#f59e0b" }]
+      labels,
+      datasets: [{ label: 'Pass Rate (%)', data: passPercents, backgroundColor: '#673ab7' }]
     },
-    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max:100 } } }
   });
 
-  if (ctx3) new Chart(ctx3, {
-    type: "line",
-    data: {
-      labels: ["Run 1", "Run 2", "Run 3", "Run 4", "Run 5"],
-      datasets: [
-        { label: "Passed", data: [50, 60, 58, 65, 70], borderColor: "#16a34a", fill: false },
-        { label: "Failed", data: [10, 8, 12, 9, 6], borderColor: "#ef4444", fill: false }
-      ]
-    },
-    options: { plugins: { legend: { position: "top" } }, scales: { y: { beginAtZero: true } } }
+  // Populate counts list
+  const listDiv = document.getElementById('methodCountsList');
+  listDiv.innerHTML = '';
+  labels.forEach((m, i) => {
+    const el = document.createElement('div');
+    el.style.marginBottom = '8px';
+    el.innerHTML = `<strong>${m}</strong> — Pass: ${passCounts[i]} • Fail: ${failCounts[i]} • Pass rate: ${passPercents[i]}%`;
+    listDiv.appendChild(el);
   });
 }
+
+// --- Section 4: Assertions (Passed vs Failed) using failureMessages presence ---
+function buildAssertionsChart(report) {
+  let assertionPassed = 0, assertionFailed = 0;
+
+  Object.values(report).forEach(subcats => {
+    Object.values(subcats).forEach(group => {
+      (group.tests || []).forEach(test => {
+        if (Array.isArray(test.failureMessages) && test.failureMessages.length > 0) {
+          assertionFailed++;
+        } else {
+          assertionPassed++;
+        }
+      });
+    });
+  });
+
+  const ctx = document.getElementById('assertionsChart').getContext('2d');
+  if (assertionsChart) assertionsChart.destroy();
+  assertionsChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Passed Assertions', 'Failed Assertions'],
+      datasets: [{ data: [assertionPassed, assertionFailed], backgroundColor: ['#16a34a', '#ef4444'] }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+  });
+}
+
+// --- Section 5: Top failed endpoints ---
+function buildTopFailedEndpoints(endpointsMap) {
+  const ranks = Object.entries(endpointsMap)
+    .map(([ep, d]) => ({ ep, failures: d.failed || 0 }))
+    .sort((a,b) => b.failures - a.failures)
+    .slice(0, 10);
+
+  const labels = ranks.map(r => r.ep);
+  const values = ranks.map(r => r.failures);
+
+  const ctx = document.getElementById('topFailedChart').getContext('2d');
+  if (topFailedChart) topFailedChart.destroy();
+  topFailedChart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'Failure Count', data: values, backgroundColor: '#ef4444' }] },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+}
+
+
+
+
+
+
 
 // -------------------------
 // --- Initialize ---

@@ -455,9 +455,9 @@ export class ValidateStepComponent {
     const data = this.uploadData();
     const config = data?.asJson;
 
-    // Calculate file size from raw text
+    // Calculate file size from raw text length
     const fileSize = data?.rawText
-      ? this.formatFileSize(new Blob([data.rawText]).size)
+      ? this.formatFileSize(data.rawText.length)
       : 'Unknown';
 
     // Get filename from state - it should always be there if file was uploaded
