@@ -2,9 +2,8 @@ let testReport = {};
 let llmRadarChart = null;
 let modelCompareChart = null;
 
-// -------------------------
-// --- Load Dashboard Data ---
-// -------------------------
+
+//load dashboard
 async function loadDashboard() {
   try {
     const response = await fetch('./4.1.testreport.json');
@@ -16,11 +15,84 @@ async function loadDashboard() {
   }
 }
 
-// -------------------------
-// --- Render Full Dashboard ---
-// -------------------------
+
+
+
+
+// parse endpoints helper function
+function parseMethodEndpoint(title) {
+  const m = title.match(/\b(GET|POST|PUT|DELETE)\b\s+([^\s(]+)\b/i);
+  if (!m) return null;
+  return { method: m[1].toUpperCase(), endpoint: m[2] };
+}
+
+
+
+
+// API analysis helper function
+function analyzeAPITests(report) {
+  const endpointsMap = {};  // endpoint -> { passed, failed, skipped, durations: [] }
+  const methodsMap = {};    // method -> { passed, failed, skipped, durations: [] }
+  const collectedDurations = []; // aggregate durations for avg computation
+
+  Object.values(report).forEach(subcats => {
+    Object.values(subcats).forEach(subcat => {
+      // examine each test object for method/endpoint and possible duration fields
+      (subcat.tests || []).forEach(test => {
+        // detect method & endpoint from title
+        const parsed = parseMethodEndpoint(test.title || '');
+        const method = parsed?.method || 'OTHER';
+        const endpoint = parsed?.endpoint || 'UNKNOWN';
+
+        // ensure maps contain entries
+        if (!endpointsMap[endpoint]) endpointsMap[endpoint] = { passed: 0, failed: 0, skipped: 0, durations: [] };
+        if (!methodsMap[method]) methodsMap[method] = { passed: 0, failed: 0, skipped: 0, durations: [] };
+
+        // increase counters by test.status
+        if (test.status === 'passed') {
+          endpointsMap[endpoint].passed++;
+          methodsMap[method].passed++;
+        } else if (test.status === 'failed') {
+          endpointsMap[endpoint].failed++;
+          methodsMap[method].failed++;
+        } else {
+          endpointsMap[endpoint].skipped++;
+          methodsMap[method].skipped++;
+        }
+
+        // look for timing fields attached to test objects (common names)
+        const potentialTimeFields = ['duration', 'execTime', 'time', 'elapsed', 'executionTime'];
+        let foundNumeric = null;
+        for (const f of potentialTimeFields) {
+          if (test[f] !== undefined && test[f] !== null && !isNaN(Number(test[f]))) {
+            foundNumeric = Number(test[f]);
+            break;
+          }
+        }
+
+        // store durations if available
+        if (foundNumeric !== null) {
+          endpointsMap[endpoint].durations.push(foundNumeric);
+          methodsMap[method].durations.push(foundNumeric);
+          collectedDurations.push(foundNumeric);
+        }
+
+        // (Failure message inspection handled later in assertion analysis)
+      });
+    });
+  });
+
+  return { endpointsMap, methodsMap, collectedDurations };
+}
+
+
+
+
+
+
+// main dashboard function
 function renderDashboard(report) {
-  // ✅ Access categories safely
+  // split into categories 
   const categories = report.categories || {};
   const categoryNames = Object.keys(categories);
 
@@ -90,9 +162,16 @@ function renderDashboard(report) {
     });
   }
 
-  // --- LLM & Model Comparison Charts (optional placeholders) ---
-  setupLLMEvaluation(report);
-  renderModelComparison(report);
+  // --- 🔍 API Analysis (NEW) ---
+  // Extract endpoint/method analytics for deeper insights
+  const { endpointsMap, methodsMap, collectedDurations } = analyzeAPITests(categories);
+
+  // Optionally display these results in dedicated charts/sections
+  if (typeof buildAPIAnalysisSections === "function") {
+    buildAPIAnalysisSections(report, endpointsMap, methodsMap);
+  }
+
+
 
   // --- Filter Event Listeners ---
   document.getElementById("categoryFilter").addEventListener("change", () => applyFilters(categories));
@@ -102,6 +181,16 @@ function renderDashboard(report) {
     document.getElementById("statusFilter").value = "All";
     applyFilters(categories);
   });
+
+  // API analysis selector
+  const apiSelector = document.getElementById('apiSectionSelect');
+  if (apiSelector) {
+    apiSelector.addEventListener('change', (e) => {
+      showAPISection(e.target.value);
+    });
+  }
+
+
 
 }
 
