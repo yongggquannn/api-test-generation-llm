@@ -17,7 +17,7 @@ The backend API server provides LLM-powered test generation endpoints for the An
 npm run api:server
 ```
 
-The API server will start on `http://localhost:3001` (or the port specified in your `.env` file).
+The API server will start on `http://localhost:3000` (or the port specified in your `.env` file).
 
 **Available Endpoints:**
 - `GET /health` - Health check
