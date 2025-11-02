@@ -5,11 +5,6 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { JestParserService, TestCase, TestSummary } from '../../services/jest-parser.service';
 
-// Include selected property
-interface ExtendedTestCase extends TestCase {
-  selected: boolean;
-}
-
 @Component({
   standalone: true,
   selector: 'app-test-cases-step',
@@ -63,43 +58,11 @@ interface ExtendedTestCase extends TestCase {
           </div>
         </div>
 
-        <!-- Action Buttons -->
-        <div class="action-buttons">
-          <button 
-            class="primary-button" 
-            [disabled]="isRunningTestSuite()" 
-            (click)="runTestSuite()">
-            @if (isRunningTestSuite()) {
-              <span>Running...</span>
-            } @else {
-              <span>Run Test Suite</span>
-            }
-          </button>
-          <button 
-            class="secondary-button" 
-            [disabled]="!hasSelectedTests() || isRunningSelectedTests()"
-            (click)="runSelectedTestCases()">
-            @if (isRunningSelectedTests()) {
-              <span>Running...</span>
-            } @else {
-              <span>Run Selected Test Cases</span>
-            }
-          </button>
-        </div>
-
         <!-- Test Cases Table -->
         <div class="table-container">
           <table class="test-cases-table">
             <thead>
               <tr>
-                <th>
-                  <input 
-                    type="checkbox" 
-                    [checked]="areAllFilteredTestsSelected()" 
-                    (change)="toggleSelectAll($event)" 
-                    [disabled]="filteredTestCases().length === 0"
-                  />
-                </th>
                 <th>ID</th>
                 <th>Description</th>
                 <th>Category</th>
@@ -110,14 +73,7 @@ interface ExtendedTestCase extends TestCase {
             </thead>
             <tbody>
               @for (testCase of filteredTestCases(); track testCase.id) {
-                <tr [class.selected-row]="testCase.selected">
-                  <td>
-                    <input 
-                      type="checkbox" 
-                      [(ngModel)]="testCase.selected" 
-                      (change)="onTestSelectionChange()"
-                    />
-                  </td>
+                <tr>
                   <td>{{ testCase.id }}</td>
                   <td class="description-cell">
                     @if (testCase.parent) {
@@ -524,8 +480,8 @@ interface ExtendedTestCase extends TestCase {
   `]
 })
 export class TestCasesStepComponent implements OnInit {
-  testCases = signal<ExtendedTestCase[]>([]);
-  filteredTestCases = signal<ExtendedTestCase[]>([]);
+  testCases = signal<TestCase[]>([]);
+  filteredTestCases = signal<TestCase[]>([]);
   summary = signal<TestSummary>({
     totalTests: 0,
     totalDescribeBlocks: 0,
@@ -541,10 +497,6 @@ export class TestCasesStepComponent implements OnInit {
   Object = Object;
 
   categories = computed(() => Object.keys(this.summary().categories).sort());
-
-  // Signals for tracking test execution state
-  isRunningTestSuite = signal(false);
-  isRunningSelectedTests = signal(false);
 
   constructor(
     private state: WizardStateService,
@@ -564,14 +516,8 @@ export class TestCasesStepComponent implements OnInit {
     const parsedTests = this.jestParser.parseTestFile(testFile);
     const testsOnly = this.jestParser.getTestsOnly(parsedTests);
 
-    // Convert to ExtendedTestCase with selected property
-    const extendedTests = testsOnly.map(test => ({
-      ...test,
-      selected: false
-    }));
-
-    this.testCases.set(extendedTests);
-    this.filteredTestCases.set(extendedTests);
+    this.testCases.set(testsOnly);
+    this.filteredTestCases.set(testsOnly);
 
     // Generate summary (only for tests)
     const summary = this.jestParser.generateSummary(testsOnly);
@@ -597,122 +543,6 @@ export class TestCasesStepComponent implements OnInit {
     }
 
     this.filteredTestCases.set(filtered);
-  }
-
-  // Check if all filtered tests are selected
-  areAllFilteredTestsSelected(): boolean {
-    if (this.filteredTestCases().length === 0) return false;
-    return this.filteredTestCases().every(test => test.selected);
-  }
-
-  // Toggle all filtered tests selection
-  toggleSelectAll(event: Event) {
-    const isChecked = (event.target as HTMLInputElement).checked;
-    const updatedFiltered = this.filteredTestCases().map(test => ({
-      ...test,
-      selected: isChecked
-    }));
-    
-    // Update the filtered array
-    this.filteredTestCases.set(updatedFiltered);
-    
-    // Also update the main testCases array to reflect changes
-    const updatedAll = this.testCases().map(test => {
-      const updatedTest = updatedFiltered.find(t => t.id === test.id);
-      return updatedTest ? {...updatedTest} : test;
-    });
-    
-    this.testCases.set(updatedAll);
-  }
-
-  // Handle individual test selection change
-  onTestSelectionChange() {
-    // No need to do anything here, signal is updated automatically
-  }
-
-  // Check if any tests are selected
-  hasSelectedTests(): boolean {
-    return this.testCases().some(test => test.selected);
-  }
-
-  /**
-   * Dummy delay to simulate async work
-   */
-  private async delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
-
-  /**
-   * Dummy: Execute the generateCategories.js script to map categories and then run the test suite
-   */
-  async runTestSuite() {
-    this.isRunningTestSuite.set(true);
-    try {
-      const testFile = this.state.generatedTestFile();
-      if (!testFile) {
-        throw new Error('No generated test file found');
-      }
-
-      // Navigate to dashboard
-      this.router.navigate([''], { queryParams: { step: 'dashboard' } });
-    } catch (error) {
-      console.error('Error running test suite:', error);
-      alert('Error running test suite: ' + (error as Error).message);
-    } finally {
-      this.isRunningTestSuite.set(false);
-    }
-  }
-
-  /**
-   * Dummy: Execute the generateCategories.js script and run selected test cases
-   */
-  async runSelectedTestCases() {
-    this.isRunningSelectedTests.set(true);
-    try {
-      const testFile = this.state.generatedTestFile();
-      if (!testFile) {
-        throw new Error('No generated test file found');
-      }
-
-      this.router.navigate([''], { queryParams: { step: 'dashboard' } });
-    } catch (error) {
-      console.error('Error running selected tests:', error);
-      alert('Error running selected tests: ' + (error as Error).message);
-    } finally {
-      this.isRunningSelectedTests.set(false);
-    }
-  }
-
-  /**
-   * Dummy: Simulate category generation
-   */
-  private async executeGenerateCategoriesScript(testFile: string, outputFile: string): Promise<void> {
-    console.log('Generating categories for:', testFile);
-    await this.delay(800);
-    console.log('Categories generated →', outputFile);
-  }
-
-  /**
-   * Dummy: Simulate running full Jest suite
-   */
-  private async executeJestTestSuite(testFile: string, categorizationFile: string): Promise<void> {
-    console.log('Running full test suite:', testFile);
-    await this.delay(1500);
-    console.log('Full test suite completed');
-  }
-
-  /**
-   * Dummy: Simulate running selected Jest tests
-   */
-  private async executeJestSelectedTests(testFile: string, categorizationFile: string): Promise<void> {
-    const selectedTests = this.testCases().filter(test => test.selected);
-    if (selectedTests.length === 0) {
-      throw new Error('No tests selected');
-    }
-
-    console.log(`Running ${selectedTests.length} selected test(s):`, selectedTests.map(t => t.description));
-    await this.delay(1200);
-    console.log('Selected tests completed');
   }
 
   getCategoryDistribution(): { category: string; count: number }[] {
