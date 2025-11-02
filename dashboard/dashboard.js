@@ -7,12 +7,12 @@ let modelCompareChart = null;
 // -------------------------
 async function loadDashboard() {
   try {
-    const response = await fetch('./testreport.json');
+    const response = await fetch('./4.1.testreport.json');
     testReport = await response.json();
     renderDashboard(testReport);
   } catch (err) {
     console.error('Error loading test report:', err);
-    alert('Failed to load test report. Make sure you are running a local server.');
+    alert('Check console log for specific error');
   }
 }
 
@@ -20,24 +20,31 @@ async function loadDashboard() {
 // --- Render Full Dashboard ---
 // -------------------------
 function renderDashboard(report) {
-  const categories = Object.keys(report);
+  // ✅ Access categories safely
+  const categories = report.categories || {};
+  const categoryNames = Object.keys(categories);
 
   // --- Compute Totals for Overview ---
   let totalPassed = 0, totalFailed = 0, totalSkipped = 0, totalTests = 0;
   const passedCounts = [], failedCounts = [], skippedCounts = [];
 
-  categories.forEach(cat => {
+  categoryNames.forEach(cat => {
+    const subcats = categories[cat];
     let catPassed = 0, catFailed = 0, catSkipped = 0;
 
-    Object.values(report[cat]).forEach(subcat => {
-      catPassed += subcat.passed;
-      catFailed += subcat.failed;
-      catSkipped += subcat.skipped;
+    Object.values(subcats).forEach(subcat => {
+      const p = subcat.passed || 0;
+      const f = subcat.failed || 0;
+      const s = subcat.skipped || 0;
 
-      totalPassed += subcat.passed;
-      totalFailed += subcat.failed;
-      totalSkipped += subcat.skipped;
-      totalTests += subcat.passed + subcat.failed + subcat.skipped;
+      catPassed += p;
+      catFailed += f;
+      catSkipped += s;
+
+      totalPassed += p;
+      totalFailed += f;
+      totalSkipped += s;
+      totalTests += p + f + s;
     });
 
     passedCounts.push(catPassed);
@@ -46,44 +53,58 @@ function renderDashboard(report) {
   });
 
   // --- Update Overview Cards ---
-  const accuracy = totalTests > 0 ? ((totalPassed / totalTests) * 100).toFixed(2) : 0;
+  const accuracy = totalTests > 0 ? ((totalPassed / totalTests) * 100).toFixed(2) : "0.00";
   document.getElementById("accuracyVal").innerText = accuracy + "%";
   document.getElementById("passVal").innerText = totalPassed;
   document.getElementById("failVal").innerText = totalFailed;
   document.getElementById("skipVal").innerText = totalSkipped;
   document.getElementById("coverageVal").innerText = totalTests;
 
+  // Performance score is a weighted metric (70% accuracy, 30% pass ratio)
   const perfScore = ((accuracy * 0.7) + ((totalTests > 0 ? (totalPassed / totalTests * 100) : 0) * 0.3)).toFixed(1);
   document.getElementById("perfScore").innerText = perfScore + "%";
 
-  renderOverviewChart(categories, passedCounts, failedCounts, skippedCounts);
+  // --- Overview Chart ---
+  renderOverviewChart(categoryNames, passedCounts, failedCounts, skippedCounts);
 
   // --- Populate Filters ---
   const categoryFilter = document.getElementById("categoryFilter");
   categoryFilter.innerHTML = '<option value="All">All</option>';
-  categories.forEach(cat => {
+  categoryNames.forEach(cat => {
     const option = document.createElement("option");
     option.value = cat;
     option.innerText = cat;
     categoryFilter.appendChild(option);
   });
 
-  applyFilters(report);
+  // --- Initialize Table & Summary ---
+  applyFilters(categories);
 
-  // --- LLM and Multi-Model Charts ---
+  if (report.summary) {
+    updateSummaryCards(report.summary);
+  } else { // in case test report does not have a summary 
+    updateSummaryCards({
+      passed: totalPassed,
+      failed: totalFailed,
+      skipped: totalSkipped
+    });
+  }
+
+  // --- LLM & Model Comparison Charts (optional placeholders) ---
   setupLLMEvaluation(report);
   renderModelComparison(report);
 
   // --- Filter Event Listeners ---
-  document.getElementById("categoryFilter").addEventListener("change", () => applyFilters(report));
-  document.getElementById("statusFilter").addEventListener("change", () => applyFilters(report));
+  document.getElementById("categoryFilter").addEventListener("change", () => applyFilters(categories));
+  document.getElementById("statusFilter").addEventListener("change", () => applyFilters(categories));
   document.getElementById("resetFilter").addEventListener("click", () => {
     document.getElementById("categoryFilter").value = "All";
     document.getElementById("statusFilter").value = "All";
-    applyFilters(report);
+    applyFilters(categories);
   });
-  renderErrorInsights(report);
+
 }
+
 
 // -------------------------
 // --- Overview Chart ---
@@ -107,7 +128,7 @@ function renderOverviewChart(categories, passed, failed, skipped) {
 // -------------------------
 // --- Filters & Table ---
 // -------------------------
-function applyFilters(report) {
+function applyFilters(categories) {
   const categoryFilter = document.getElementById("categoryFilter").value;
   const statusFilter = document.getElementById("statusFilter").value;
   const table = document.getElementById("testTable");
@@ -115,13 +136,20 @@ function applyFilters(report) {
   table.innerHTML = "";
 
   let filteredTests = [];
+  let passed = 0, failed = 0, skipped = 0;
 
-  Object.entries(report).forEach(([cat, subcats]) => {
+  Object.entries(categories).forEach(([cat, subcats]) => {
     if (categoryFilter !== "All" && cat !== categoryFilter) return;
+
     Object.entries(subcats).forEach(([subcat, details]) => {
-      details.tests.forEach(test => {
+      const tests = Array.isArray(details.tests) ? details.tests : [];
+      tests.forEach(test => {
         if (statusFilter !== "All" && test.status !== statusFilter) return;
+
         filteredTests.push({ ...test, category: cat, subcategory: subcat });
+        if (test.status === "passed") passed++;
+        else if (test.status === "failed") failed++;
+        else skipped++;
 
         const row = document.createElement("tr");
         row.innerHTML = `
@@ -131,9 +159,7 @@ function applyFilters(report) {
           <td style="color:${test.status === "passed" ? "green" : test.status === "failed" ? "red" : "gray"}">
             ${test.status}
           </td>
-          <td>
-            <button class="view-btn" data-test-id="${test.id || test.title}">View</button>
-          </td>
+          <td><button class="view-btn" data-test-id="${test.id || test.title}">View</button></td>
         `;
         table.appendChild(row);
       });
@@ -142,6 +168,10 @@ function applyFilters(report) {
 
   shownCount.textContent = filteredTests.length;
 
+  // ✅ Update right summary cards based on filtered results
+  updateSummaryCards({ passed, failed, skipped });
+
+  // ✅ Add View Summary buttons
   document.querySelectorAll(".view-btn").forEach(btn => {
     btn.addEventListener("click", e => {
       const testId = e.target.getAttribute("data-test-id");
@@ -149,10 +179,8 @@ function applyFilters(report) {
       showSummaryPanel(test);
     });
   });
-
-  updateSummaryCards(filteredTests);
-
 }
+
 
 function showSummaryPanel(test) {
   const panel = document.getElementById("summaryModal");
@@ -160,31 +188,96 @@ function showSummaryPanel(test) {
   const title = document.getElementById("modalTitle");
   const closeBtn = document.getElementById("closeModal");
 
-  title.textContent = test.title;
-  details.innerHTML = `
-    <p><b>Status:</b> <span style="color:${test.status === "passed" ? "green" : test.status === "failed" ? "red" : "gray"}">${test.status}</span></p>
-    <p><b>Category:</b> ${test.category}</p>
-    <p><b>Subcategory:</b> ${test.subcategory}</p>
-    <p><b>Description:</b> ${test.description || "No additional details provided."}</p>
+  const safe = (val, suffix = "") =>
+    val !== undefined && val !== null && val !== "" ? `${val}${suffix}` : "N/A";
+
+  // Derived metrics
+  const assertionCount = Array.isArray(test.failureMessages)
+    ? test.failureMessages.length
+    : 0;
+  const assertionSummary =
+    test.status === "passed"
+      ? `All assertions passed`
+      : assertionCount > 0
+      ? `${assertionCount} assertion${assertionCount > 1 ? "s" : ""} failed`
+      : `N/A`;
+
+  // Extract first failure summary (if any)
+  const failureSnippet =
+    Array.isArray(test.failureMessages) && test.failureMessages.length > 0
+      ? test.failureMessages[0]
+          .split(" at ")[0]
+          .replace("Error:", "")
+          .trim()
+      : "—";
+
+  // Extract expected vs received if present
+  let expectedReceivedHTML = "";
+  if (Array.isArray(test.failureMessages) && test.failureMessages.length > 0) {
+    const regex = /Expected:\s*(.*)\s*Received:\s*(.*)/i;
+    const match = regex.exec(test.failureMessages[0]);
+    if (match) {
+      expectedReceivedHTML = `
+        <p><b>Expected:</b> ${match[1]}</p>
+        <p><b>Received:</b> ${match[2]}</p>
+      `;
+    }
+  }
+
+  // Build modal content dynamically
+  const metadataHTML = `
+    <p><b>Status:</b> <span style="color:${test.status === "passed" ? "green" : test.status === "failed" ? "red" : "gray"}">${safe(test.status)}</span></p>
+    <p><b>Category:</b> ${safe(test.category)}</p>
+    <p><b>Subcategory:</b> ${safe(test.subcategory)}</p>
+    <p><b>Duration:</b> ${safe(test.duration, " ms")}</p>
+    <p><b>Assertions:</b> ${assertionSummary}</p>
   `;
+
+  const failureHTML = `
+    <details ${test.status === "failed" ? "open" : ""}>
+      <summary><b>Failure Details</b></summary>
+      ${expectedReceivedHTML}
+      ${
+        test.status === "failed"
+          ? test.failureMessages
+              .map(
+                (msg, i) =>
+                  `<pre style="white-space:pre-wrap;background:#fef2f2;color:#b91c1c;padding:6px;border-radius:6px;">${i + 1}. ${msg}</pre>`
+              )
+              .join("")
+          : "<p>No errors recorded.</p>"
+      }
+    </details>
+  `;
+
+  const performanceHTML = `
+    <details>
+      <summary><b>⏱️ Performance Metrics</b></summary>
+      <p><b>Total Duration:</b> ${safe(test.duration, " ms")}</p>
+      <p><b>Average Duration (Category):</b> ${safe(test.avgDuration, " ms")}</p>
+    </details>
+  `;
+
+  title.textContent = test.title || "Test Summary";
+  details.innerHTML = metadataHTML + failureHTML + performanceHTML;
 
   panel.style.display = "block";
   closeBtn.onclick = () => (panel.style.display = "none");
+
 }
 
 
 
-function updateSummaryCards(filteredTests) {
-  let passed = 0, failed = 0, skipped = 0;
-  filteredTests.forEach(test => {
-    if (test.status === "passed") passed++;
-    else if (test.status === "failed") failed++;
-    else skipped++;
-  });
-  document.getElementById("totalPassed").innerText = passed;
-  document.getElementById("totalFailed").innerText = failed;
-  document.getElementById("totalSkipped").innerText = skipped;
+function updateSummaryCards(summary = {}) {
+  const passed = summary.passed ?? 0;
+  const failed = summary.failed ?? 0;
+  const skipped = summary.skipped ?? 0;
+
+  document.getElementById("totalPassed").textContent = passed;
+  document.getElementById("totalFailed").textContent = failed;
+  document.getElementById("totalSkipped").textContent = skipped;
 }
+
 
 // -------------------------
 // --- LLM Evaluation ---
