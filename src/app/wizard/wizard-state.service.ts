@@ -34,6 +34,8 @@ export class WizardStateService {
   // LLM test generation state
   selectedModel = signal<string>('5'); // Default to GPT-5
   generatedTestFile = signal<string | null>(null);
+  generatedMockServerFile = signal<string | null>(null);
+  testFilePath = signal<string>('generated-api.test.js'); // Default test file path
   isGenerating = signal(false);
   // Signal to hold the list of *all* generated test cases (from LLM generation step)
   private generatedTestCases = signal<TestCase[]>([]);
@@ -58,6 +60,8 @@ export class WizardStateService {
         generatedCases: this.generatedCases(),
         selectedModel: this.selectedModel(),
         generatedTestFile: this.generatedTestFile(),
+        generatedMockServerFile: this.generatedMockServerFile(),
+        testFilePath: this.testFilePath(),
         generatedTestCases: this.generatedTestCases(),
         selectedTestCases: this.selectedTestCases(),
       };
@@ -85,6 +89,7 @@ export class WizardStateService {
     // Clear generated cases and test file when new file is uploaded
     this.generatedCases.set(null);
     this.generatedTestFile.set(null);
+    this.generatedMockServerFile.set(null);
     this.generatedTestCases.set([]);
     this.selectedTestCases.set([]);
   }
@@ -149,6 +154,12 @@ export class WizardStateService {
         if (state.generatedTestFile) {
           this.generatedTestFile.set(state.generatedTestFile);
         }
+        if (state.generatedMockServerFile) {
+          this.generatedMockServerFile.set(state.generatedMockServerFile);
+        }
+        if (state.testFilePath) {
+          this.testFilePath.set(state.testFilePath);
+        }
         if (state.generatedTestCases) {
           this.generatedTestCases.set(state.generatedTestCases);
         }
@@ -169,6 +180,8 @@ export class WizardStateService {
     this.generatedCases.set(null);
     this.selectedModel.set('5');
     this.generatedTestFile.set(null);
+    this.generatedMockServerFile.set(null);
+    this.testFilePath.set('generated-api.test.js');
     this.isGenerating.set(false);
     this.generatedTestCases.set([]);
     this.selectedTestCases.set([]);
