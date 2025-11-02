@@ -30,7 +30,7 @@ import { CommonModule } from '@angular/common';
         <p class="hint">This will show test execution results, metrics, and reports.</p>
       </div>
       <div class="action-footer">
-        <button class="secondary-button" (click)="goBack()">← Back</button>
+        <button class="secondary-button" (click)="goBack()">← Back to Test Runner</button>
       </div>
     </div>
   `,
@@ -104,6 +104,23 @@ import { CommonModule } from '@angular/common';
         background: #f9fafb;
         border-color: #9ca3af;
       }
+
+      .next-button {
+        padding: 12px 24px;
+        border-radius: 8px;
+        border: 1px solid #10b981;
+        background: #10b981;
+        color: white;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: 500;
+        transition: background 0.2s;
+      }
+
+      .next-button:hover {
+        background: #059669;
+        border-color: #059669;
+      }
     `,
   ],
 })
@@ -114,6 +131,6 @@ export class DashboardStepComponent {
   ) {}
 
   goBack() {
-    this.router.navigate([''], { queryParams: { step: 'test-cases' } });
+    this.router.navigate([''], { queryParams: { step: 'test-runner' } });
   }
 }

@@ -185,6 +185,7 @@ interface ExtendedTestCase extends TestCase {
         <!-- Navigation -->
         <div class="action-footer">
           <button class="secondary-button" (click)="goBack()">← Back to Generate</button>
+          <button class="next-button" (click)="goToTestRunner()">Run Tests →</button>
         </div>
       } @else {
         <div class="empty-state">
@@ -503,6 +504,23 @@ interface ExtendedTestCase extends TestCase {
     .secondary-button:hover {
       background: #f9fafb;
     }
+
+    .next-button {
+      padding: 12px 24px;
+      border-radius: 8px;
+      border: 1px solid #10b981;
+      background: #10b981;
+      color: white;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 500;
+      transition: background 0.2s;
+    }
+
+    .next-button:hover {
+      background: #059669;
+      border-color: #059669;
+    }
   `]
 })
 export class TestCasesStepComponent implements OnInit {
@@ -721,5 +739,9 @@ export class TestCasesStepComponent implements OnInit {
 
   goToGenerate() {
     this.router.navigate([''], { queryParams: { step: 'generate' } });
+  }
+
+  goToTestRunner() {
+    this.router.navigate([''], { queryParams: { step: 'test-runner' } });
   }
 }
