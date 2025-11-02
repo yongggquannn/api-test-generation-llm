@@ -143,31 +143,6 @@ describe("/users endpoint", () => {
 });
 ```
 
-""" 
-Summary Metrics
-
-After generating the Jest test file, provide a short summary section as commented lines at the bottom of the file, containing:
-
- Total number of endpoints covered.
- Total number of tests generated.
- Number of tests per category (Functional, Validation, Security, etc.).
- Average number of test cases per endpoint.
- Any endpoints skipped (if applicable).
- Time taken to generate test cases
-
-Example summary format:
-
-In javascript:
-
-=== Test Coverage Summary ===
-Endpoints covered: 24
-Total tests generated: 136
-Functional: 40 | Validation: 28 | Security: 16 | Integration: 12 | Performance: 8
-Average tests per endpoint: 5.6
-Skipped endpoints: None
-Time taken(milliseconds): 1000
-"""
-
 """
 Mock Server Generation
 
