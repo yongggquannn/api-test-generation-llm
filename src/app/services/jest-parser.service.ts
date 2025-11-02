@@ -244,6 +244,24 @@ export class JestParserService {
   }
 
   /**
+   * Extract test names from test file for pattern matching
+   */
+  extractTestNames(testFileContent: string): string[] {
+    const testNames: string[] = [];
+    const lines = testFileContent.split('\n');
+
+    for (const line of lines) {
+      // Match test/it blocks
+      const testMatch = line.match(/(?:test|it)\(['"`]([^'"`]+)['"`]/);
+      if (testMatch) {
+        testNames.push(testMatch[1]);
+      }
+    }
+
+    return testNames;
+  }
+
+  /**
    * Extract the code body of a test function
    * Finds the content between the opening and closing braces
    */
