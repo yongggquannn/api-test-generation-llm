@@ -1,6 +1,21 @@
+l// dashboard.js — updated to support API Analysis sections & exec time detection
+
 let testReport = {};
 let llmRadarChart = null;
 let modelCompareChart = null;
+let endpointPerfChart = null;
+let methodPassChart = null;
+let assertionsChart = null;
+let topFailedChart = null;
+
+// Utility: parse method and endpoint from a test title.
+// expects titles like "Customers API GET /customers should ..." or "GET /customers/{id} ..."
+// returns { method: 'GET', endpoint: '/customers' } or null if not found.
+function parseMethodEndpoint(title) {
+  const m = title.match(/\b(GET|POST|PUT|DELETE)\b\s+([^\s(]+)\b/i);
+  if (!m) return null;
+  return { method: m[1].toUpperCase(), endpoint: m[2] };
+}
 
 // -------------------------
 // --- Load Dashboard Data ---
@@ -26,6 +41,11 @@ function renderDashboard(report) {
   let totalPassed = 0, totalFailed = 0, totalSkipped = 0, totalTests = 0;
   const passedCounts = [], failedCounts = [], skippedCounts = [];
 
+  // For API-specific analytics
+  const endpointsMap = {}; // endpoint -> { passed, failed, skipped, durations: [] }
+  const methodsMap = {}; // method -> { passed, failed, skipped, durations: [] }
+  let collectedDurations = []; // collects any numeric durations found across tests
+
   categories.forEach(cat => {
     let catPassed = 0, catFailed = 0, catSkipped = 0;
 
@@ -38,6 +58,47 @@ function renderDashboard(report) {
       totalFailed += subcat.failed;
       totalSkipped += subcat.skipped;
       totalTests += subcat.passed + subcat.failed + subcat.skipped;
+
+      // examine each test object for method/endpoint and possible duration fields
+      (subcat.tests || []).forEach(test => {
+        // detect method & endpoint from title
+        const parsed = parseMethodEndpoint(test.title || '');
+        const method = parsed?.method || 'OTHER';
+        const endpoint = parsed?.endpoint || 'UNKNOWN';
+
+        // ensure maps contain entries
+        if (!endpointsMap[endpoint]) endpointsMap[endpoint] = { passed:0, failed:0, skipped:0, durations:[] };
+        if (!methodsMap[method]) methodsMap[method] = { passed:0, failed:0, skipped:0, durations:[] };
+
+        // increase counters by test.status
+        if (test.status === 'passed') {
+          endpointsMap[endpoint].passed++;
+          methodsMap[method].passed++;
+        } else if (test.status === 'failed') {
+          endpointsMap[endpoint].failed++;
+          methodsMap[method].failed++;
+        } else {
+          endpointsMap[endpoint].skipped++;
+          methodsMap[method].skipped++;
+        }
+
+        // look for timing fields attached to test objects (common names)
+        const potentialTimeFields = ['duration', 'execTime', 'time', 'elapsed', 'executionTime'];
+        let foundNumeric = null;
+        for (const f of potentialTimeFields) {
+          if (test[f] !== undefined && test[f] !== null && !isNaN(Number(test[f]))) {
+            foundNumeric = Number(test[f]);
+            break;
+          }
+        }
+        if (foundNumeric !== null) {
+          endpointsMap[endpoint].durations.push(foundNumeric);
+          methodsMap[method].durations.push(foundNumeric);
+          collectedDurations.push(foundNumeric);
+        }
+
+        // also inspect failureMessages for assertion counting later (no extra work here)
+      });
     });
 
     passedCounts.push(catPassed);
@@ -58,15 +119,33 @@ function renderDashboard(report) {
 
   renderOverviewChart(categories, passedCounts, failedCounts, skippedCounts);
 
+  // TOTAL APIs tested:
+  const distinctEndpoints = Object.keys(endpointsMap).filter(e => e !== 'UNKNOWN');
+  document.getElementById('totalAPIs').innerText = distinctEndpoints.length || 0;
+
+  // compute avgExec and totalExec if any durations found
+  if (collectedDurations.length > 0) {
+    const totalExec = collectedDurations.reduce((s,v)=>s+v,0);
+    const avgExec = totalExec / collectedDurations.length;
+    document.getElementById('avgExec').innerText = Math.round(avgExec) + " ms";
+    document.getElementById('totalExec').innerText = Math.round(totalExec) + " ms";
+  } else {
+    // no timing information found in the test JSON -> show placeholder
+    document.getElementById('avgExec').innerText = "--";
+    document.getElementById('totalExec').innerText = "--";
+  }
+
   // --- Populate Filters ---
   const categoryFilter = document.getElementById("categoryFilter");
-  categoryFilter.innerHTML = '<option value="All">All</option>';
-  categories.forEach(cat => {
-    const option = document.createElement("option");
-    option.value = cat;
-    option.innerText = cat;
-    categoryFilter.appendChild(option);
-  });
+  if (categoryFilter) {
+    categoryFilter.innerHTML = '<option value="All">All</option>';
+    categories.forEach(cat => {
+      const option = document.createElement("option");
+      option.value = cat;
+      option.innerText = cat;
+      categoryFilter.appendChild(option);
+    });
+  }
 
   applyFilters(report);
 
@@ -74,15 +153,31 @@ function renderDashboard(report) {
   setupLLMEvaluation(report);
   renderModelComparison(report);
 
+  // --- Hook API Analysis section building ---
+  buildAPIAnalysisSections(report, endpointsMap, methodsMap);
+
   // --- Filter Event Listeners ---
-  document.getElementById("categoryFilter").addEventListener("change", () => applyFilters(report));
-  document.getElementById("statusFilter").addEventListener("change", () => applyFilters(report));
-  document.getElementById("resetFilter").addEventListener("click", () => {
-    document.getElementById("categoryFilter").value = "All";
-    document.getElementById("statusFilter").value = "All";
-    applyFilters(report);
-  });
-  renderErrorInsights(report);
+  if (document.getElementById("categoryFilter")) {
+    document.getElementById("categoryFilter").addEventListener("change", () => applyFilters(report));
+  }
+  if (document.getElementById("statusFilter")) {
+    document.getElementById("statusFilter").addEventListener("change", () => applyFilters(report));
+  }
+  if (document.getElementById("resetFilter")) {
+    document.getElementById("resetFilter").addEventListener("click", () => {
+      document.getElementById("categoryFilter").value = "All";
+      document.getElementById("statusFilter").value = "All";
+      applyFilters(report);
+    });
+  }
+
+  // API Analysis selector
+  const apiSelector = document.getElementById('apiSectionSelect');
+  if (apiSelector) {
+    apiSelector.addEventListener('change', (e) => {
+      showAPISection(e.target.value);
+    });
+  }
 }
 
 // -------------------------
@@ -108,8 +203,8 @@ function renderOverviewChart(categories, passed, failed, skipped) {
 // --- Filters & Table ---
 // -------------------------
 function applyFilters(report) {
-  const categoryFilter = document.getElementById("categoryFilter").value;
-  const statusFilter = document.getElementById("statusFilter").value;
+  const categoryFilterVal = document.getElementById("categoryFilter") ? document.getElementById("categoryFilter").value : "All";
+  const statusFilter = document.getElementById("statusFilter") ? document.getElementById("statusFilter").value : "All";
 
   const table = document.getElementById("testTable");
   table.innerHTML = "";
@@ -117,9 +212,9 @@ function applyFilters(report) {
   let filteredTests = [];
 
   Object.entries(report).forEach(([cat, subcats]) => {
-    if (categoryFilter !== "All" && cat !== categoryFilter) return;
+    if (categoryFilterVal !== "All" && cat !== categoryFilterVal) return;
     Object.entries(subcats).forEach(([subcat, details]) => {
-      details.tests.forEach(test => {
+      (details.tests || []).forEach(test => {
         if (statusFilter !== "All" && test.status !== statusFilter) return;
         filteredTests.push(test);
 
@@ -136,6 +231,7 @@ function applyFilters(report) {
     });
   });
 
+  document.getElementById('shownCount').innerText = filteredTests.length;
   updateSummaryCards(filteredTests);
 }
 
@@ -152,8 +248,177 @@ function updateSummaryCards(filteredTests) {
 }
 
 // -------------------------
-// --- LLM Evaluation ---
+// --- API Analysis Section Builder ---
 // -------------------------
+function buildAPIAnalysisSections(report, endpointsMap, methodsMap) {
+  // Section 1 is the existing table; we keep it as-is.
+
+  // Section 2: Endpoint-wise Performance Comparison
+  buildEndpointPerformance(endpointsMap);
+
+  // Section 3: Method Type pass rate
+  buildMethodTypePassRate(methodsMap);
+
+  // Section 4: Assertions (Passed vs Failed) based on failureMessages presence
+  buildAssertionsChart(report);
+
+  // Section 5: Top Failed Endpoints
+  buildTopFailedEndpoints(endpointsMap);
+
+  // default show API summary
+  showAPISection('apiSummary');
+}
+
+function showAPISection(key) {
+  const sections = {
+    apiSummary: 'apiSummarySection',
+    endpointPerf: 'endpointPerfSection',
+    methodPassRate: 'methodPassRateSection',
+    assertions: 'assertionsSection',
+    topFailed: 'topFailedSection'
+  };
+  Object.values(sections).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  const sel = sections[key] || sections['apiSummary'];
+  const showEl = document.getElementById(sel);
+  if (showEl) showEl.style.display = 'block';
+}
+
+// --- Section 2: endpoint performance chart (uses durations if available, else falls back to pass rate) ---
+function buildEndpointPerformance(endpointsMap) {
+  const labels = [];
+  const avgDurations = [];
+  const passRates = [];
+
+  Object.entries(endpointsMap).forEach(([ep, data]) => {
+    labels.push(ep);
+    if (data.durations && data.durations.length > 0) {
+      const avg = data.durations.reduce((s,v)=>s+v,0) / data.durations.length;
+      avgDurations.push(Math.round(avg));
+      passRates.push(null);
+    } else {
+      avgDurations.push(null); // no timing data
+      const total = data.passed + data.failed + data.skipped;
+      const pr = total > 0 ? Math.round((data.passed / total) * 100) : 0;
+      passRates.push(pr);
+    }
+  });
+
+  const ctx = document.getElementById('endpointPerfChart').getContext('2d');
+  if (endpointPerfChart) endpointPerfChart.destroy();
+  endpointPerfChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Avg duration (ms)', data: avgDurations, backgroundColor: '#4CAF50' },
+        { label: 'Pass rate (%)', data: passRates, backgroundColor: '#2196F3' }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        y: { beginAtZero: true }
+      }
+    }
+  });
+}
+
+// --- Section 3: method type pass rate (GET/POST/PUT/DELETE) ---
+function buildMethodTypePassRate(methodsMap) {
+  // focus ordering: GET/POST/PUT/DELETE, include OTHER if present
+  const order = ['GET','POST','PUT','DELETE','OTHER'];
+  const labels = [];
+  const passPercents = [];
+  const passCounts = [];
+  const failCounts = [];
+
+  order.forEach(m => {
+    if (methodsMap[m]) {
+      const d = methodsMap[m];
+      const total = d.passed + d.failed + d.skipped;
+      const pr = total > 0 ? Math.round((d.passed / total) * 100) : 0;
+      labels.push(m);
+      passPercents.push(pr);
+      passCounts.push(d.passed);
+      failCounts.push(d.failed);
+    }
+  });
+
+  const ctx = document.getElementById('methodPassChart').getContext('2d');
+  if (methodPassChart) methodPassChart.destroy();
+  methodPassChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ label: 'Pass Rate (%)', data: passPercents, backgroundColor: '#673ab7' }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max:100 } } }
+  });
+
+  // Populate counts list
+  const listDiv = document.getElementById('methodCountsList');
+  listDiv.innerHTML = '';
+  labels.forEach((m, i) => {
+    const el = document.createElement('div');
+    el.style.marginBottom = '8px';
+    el.innerHTML = `<strong>${m}</strong> — Pass: ${passCounts[i]} • Fail: ${failCounts[i]} • Pass rate: ${passPercents[i]}%`;
+    listDiv.appendChild(el);
+  });
+}
+
+// --- Section 4: Assertions (Passed vs Failed) using failureMessages presence ---
+function buildAssertionsChart(report) {
+  let assertionPassed = 0, assertionFailed = 0;
+
+  Object.values(report).forEach(subcats => {
+    Object.values(subcats).forEach(group => {
+      (group.tests || []).forEach(test => {
+        if (Array.isArray(test.failureMessages) && test.failureMessages.length > 0) {
+          assertionFailed++;
+        } else {
+          assertionPassed++;
+        }
+      });
+    });
+  });
+
+  const ctx = document.getElementById('assertionsChart').getContext('2d');
+  if (assertionsChart) assertionsChart.destroy();
+  assertionsChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Passed Assertions', 'Failed Assertions'],
+      datasets: [{ data: [assertionPassed, assertionFailed], backgroundColor: ['#16a34a', '#ef4444'] }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+  });
+}
+
+// --- Section 5: Top failed endpoints ---
+function buildTopFailedEndpoints(endpointsMap) {
+  const ranks = Object.entries(endpointsMap)
+    .map(([ep, d]) => ({ ep, failures: d.failed || 0 }))
+    .sort((a,b) => b.failures - a.failures)
+    .slice(0, 10);
+
+  const labels = ranks.map(r => r.ep);
+  const values = ranks.map(r => r.failures);
+
+  const ctx = document.getElementById('topFailedChart').getContext('2d');
+  if (topFailedChart) topFailedChart.destroy();
+  topFailedChart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'Failure Count', data: values, backgroundColor: '#ef4444' }] },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+}
+
+// -------------------------
+// --- LLM Evaluation --- (unchanged except minor safety)
 function setupLLMEvaluation(report) {
   const llmCtx = document.getElementById("llmRadarChart").getContext("2d");
   const modelSelector = document.getElementById("llmModelSelect");
@@ -173,7 +438,8 @@ function setupLLMEvaluation(report) {
   };
 
   modelSelector.innerHTML = Object.keys(llmEvalData).map(m => `<option value="${m}">${m}</option>`).join("");
-  llmRadarChart = createRadarChart(llmCtx, metrics, "Model A", llmEvalData["Model A"], modelColors["Model A"]);
+  if (llmRadarChart) llmRadarChart.destroy();
+  llmRadarChart = createRadarChart(llmCtx, metrics, Object.keys(llmEvalData)[0], llmEvalData[Object.keys(llmEvalData)[0]], modelColors[Object.keys(llmEvalData)[0]] || {bg:'rgba(0,0,0,0.1)',border:'rgba(0,0,0,0.5)'});
 
   modelSelector.addEventListener("change", () => {
     if (!viewToggle.checked) {
@@ -181,8 +447,8 @@ function setupLLMEvaluation(report) {
       updateRadarChartMulti(llmRadarChart, metrics, [{
         label: selected,
         data: llmEvalData[selected],
-        backgroundColor: modelColors[selected].bg,
-        borderColor: modelColors[selected].border,
+        backgroundColor: modelColors[selected]?.bg || "rgba(0,0,0,0.1)",
+        borderColor: modelColors[selected]?.border || "rgba(0,0,0,0.5)",
         borderWidth: 2,
         fill: true
       }]);
@@ -205,8 +471,8 @@ function setupLLMEvaluation(report) {
       updateRadarChartMulti(llmRadarChart, metrics, [{
         label: selected,
         data: llmEvalData[selected],
-        backgroundColor: modelColors[selected].bg,
-        borderColor: modelColors[selected].border,
+        backgroundColor: modelColors[selected]?.bg || "rgba(0,0,0,0.1)",
+        borderColor: modelColors[selected]?.border || "rgba(0,0,0,0.5)",
         borderWidth: 2,
         fill: true
       }]);
@@ -229,8 +495,7 @@ function updateRadarChartMulti(chart, labels, datasets) {
 }
 
 // -------------------------
-// --- Model Comparison ---
-// -------------------------
+// --- Model Comparison --- (unchanged)
 function renderModelComparison(report) {
   const ctx = document.getElementById("modelCompareChart").getContext("2d");
 
@@ -239,6 +504,7 @@ function renderModelComparison(report) {
   const scores = report.Model_Comparison?.scores || [78, 82, 75];
   const accuracies = report.Model_Comparison?.accuracies || [91, 88, 84];
 
+  if (modelCompareChart) modelCompareChart.destroy();
   modelCompareChart = new Chart(ctx, {
     type: "bar",
     data: {
@@ -253,55 +519,6 @@ function renderModelComparison(report) {
       plugins: { legend: { display: true, position: "top" } },
       scales: { y: { beginAtZero: true, max: 100 } }
     }
-  });
-}
-
-// -------------------------
-// --- Error Insights ---
-// -------------------------
-function renderErrorInsights(report) {
-  const totalPassed = Object.values(report).flatMap(cat =>
-    Object.values(cat).flatMap(sub => sub.tests.filter(t => t.status === 'passed'))
-  ).length;
-  const totalFailed = Object.values(report).flatMap(cat =>
-    Object.values(cat).flatMap(sub => sub.tests.filter(t => t.status === 'failed'))
-  ).length;
-  const totalTests = totalPassed + totalFailed;
-  const errorRate = totalTests > 0 ? ((totalFailed / totalTests) * 100).toFixed(2) : 0;
-  document.getElementById("errorRateVal").innerText = errorRate + "%";
-
-  const errorTypes = ["Validation Error", "Auth Error", "Timeout", "Server Error", "Unknown"];
-  const errorCounts = [3, 5, 1, 2, 1]; // simulated
-
-  const ctx1 = document.getElementById("errorTypeChart")?.getContext("2d");
-  const ctx2 = document.getElementById("failedEndpointsChart")?.getContext("2d");
-  const ctx3 = document.getElementById("trendChart")?.getContext("2d");
-
-  if (ctx1) new Chart(ctx1, {
-    type: "bar",
-    data: { labels: errorTypes, datasets: [{ label: "Failures", data: errorCounts, backgroundColor: "#ef4444" }] },
-    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-  });
-
-  if (ctx2) new Chart(ctx2, {
-    type: "bar",
-    data: {
-      labels: ["GET /customers", "POST /customers", "PUT /customers/{id}", "DELETE /customers/{id}"],
-      datasets: [{ label: "Failure Count", data: [2, 1, 3, 2], backgroundColor: "#f59e0b" }]
-    },
-    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-  });
-
-  if (ctx3) new Chart(ctx3, {
-    type: "line",
-    data: {
-      labels: ["Run 1", "Run 2", "Run 3", "Run 4", "Run 5"],
-      datasets: [
-        { label: "Passed", data: [50, 60, 58, 65, 70], borderColor: "#16a34a", fill: false },
-        { label: "Failed", data: [10, 8, 12, 9, 6], borderColor: "#ef4444", fill: false }
-      ]
-    },
-    options: { plugins: { legend: { position: "top" } }, scales: { y: { beginAtZero: true } } }
   });
 }
 
