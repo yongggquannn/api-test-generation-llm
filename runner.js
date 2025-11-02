@@ -119,6 +119,14 @@ async function runTests(testFile, categorizationFilePath, testNamePattern = unde
     return { category: "Uncategorized", subcategory: "General" };
   }
 
+  // Configure environment variables to point tests at mock server
+  process.env.BASE_URL = process.env.BASE_URL || 'http://localhost:3001/v1';
+  process.env.API_KEY = process.env.API_KEY || 'test-api-key';
+  process.env.ACCESS_TOKEN = process.env.ACCESS_TOKEN || 'fake-token';
+  process.env.MOCK_PORT = process.env.MOCK_PORT || '3001';
+
+  console.log(`Tests will target mock server at: ${process.env.BASE_URL}`);
+
   const jestConfig = {
     rootDir: projectRoot,
     // testMatch: ["<rootDir>/llm-feature/4.1.test.js"],

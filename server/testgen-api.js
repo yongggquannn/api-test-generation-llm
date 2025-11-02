@@ -3,8 +3,10 @@ const cors = require('cors');
 const dotenv = require('dotenv');
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 const OpenAI = require('openai').default;
 const { BlobServiceClient } = require('@azure/storage-blob');
+const { runCLI } = require('jest');
 
 // Load environment variables
 dotenv.config();
@@ -242,6 +244,363 @@ app.post('/api/generate-tests', async (req, res) => {
       message: error.message
     });
   }
+});
+
+// Save test file to disk
+app.post('/api/save-test-file', async (req, res) => {
+  try {
+    const { testFile, fileName } = req.body;
+
+    if (!testFile) {
+      return res.status(400).json({ error: 'Test file content is required' });
+    }
+
+    // Use provided filename or default
+    const testFileName = fileName || 'generated-api.test.js';
+    const testFilePath = path.join(__dirname, '..', testFileName);
+
+    // Write test file to disk
+    fs.writeFileSync(testFilePath, testFile, 'utf8');
+    console.log(`Test file saved to ${testFilePath}`);
+
+    res.json({
+      success: true,
+      filePath: testFileName, // Return relative path for Jest
+      absolutePath: testFilePath
+    });
+
+  } catch (error) {
+    console.error('Error saving test file:', error);
+    res.status(500).json({
+      error: 'Failed to save test file',
+      message: error.message
+    });
+  }
+});
+
+// Store mock server process
+let mockServerProcess = null;
+
+// Categorize test cases
+app.post('/api/categorize-tests', async (req, res) => {
+  try {
+    const { openapiSpec, testCases } = req.body;
+
+    if (!openapiSpec || !testCases) {
+      return res.status(400).json({ error: 'OpenAPI spec and test cases are required' });
+    }
+
+    console.log('Categorizing test cases...');
+
+    // Read categorization prompt
+    const promptPath = path.join(__dirname, '..', 'categorizationprompt.md');
+    let promptTemplate;
+
+    try {
+      promptTemplate = fs.readFileSync(promptPath, 'utf8');
+    } catch (error) {
+      console.error(`Error reading categorization prompt: ${error.message}`);
+      return res.status(500).json({ error: 'Failed to load categorization prompt' });
+    }
+
+    // Use GPT-4.1 for categorization (default)
+    const config = modelConfigs['gpt-4.1'];
+    if (!validateModelConfig('gpt-4.1')) {
+      return res.status(500).json({ error: 'GPT-4.1 model not configured' });
+    }
+
+    const client = config.initClient();
+
+    const prompt = promptTemplate
+      .replace('{{openapiSpec}}', typeof openapiSpec === 'object' ? JSON.stringify(openapiSpec, null, 2) : openapiSpec)
+      .replace('{{testCases}}', testCases);
+
+    const response = await client.chat.completions.create({
+      model: config.deployment,
+      messages: [
+        { role: "system", content: "You are a helpful QA assistant." },
+        { role: "user", content: prompt }
+      ],
+      temperature: 0.3
+    });
+
+    const categoriesJson = response.choices[0].message.content;
+
+    res.json({
+      success: true,
+      categories: JSON.parse(categoriesJson)
+    });
+
+  } catch (error) {
+    console.error('Error categorizing tests:', error);
+    res.status(500).json({
+      error: 'Failed to categorize tests',
+      message: error.message
+    });
+  }
+});
+
+// Run tests
+app.post('/api/run-tests', async (req, res) => {
+  try {
+    const { testFilePath, categorization, testNamePattern } = req.body;
+
+    if (!testFilePath) {
+      return res.status(400).json({ error: 'Test file path is required' });
+    }
+
+    console.log(`Running tests from: ${testFilePath}`);
+
+    const projectRoot = path.join(__dirname, '..');
+    const fullTestPath = path.join(projectRoot, testFilePath);
+
+    if (!fs.existsSync(fullTestPath)) {
+      return res.status(404).json({ error: 'Test file not found' });
+    }
+
+    // Function to clean ANSI codes
+    function stripAnsi(str) {
+      if (typeof str !== "string") return str;
+      let cleanstr = str.replace(/\u001b\[.*?m/g, "");
+      cleanstr = cleanstr.replace(/\n/g, " ").replace(/\s+/g, " ").trim();
+      return cleanstr;
+    }
+
+    function cleanedTestTitle(fullName) {
+      const parts = fullName.split(" - ");
+      let cleanTitle = parts.length > 1 ? parts.slice(-1)[0] : fullName;
+      cleanTitle = cleanTitle.trim();
+      const shouldIndex = cleanTitle.indexOf("should");
+      if (shouldIndex !== -1) cleanTitle = cleanTitle.slice(shouldIndex);
+      return cleanTitle;
+    }
+
+    const testCategoryMap = {};
+    if (categorization && Array.isArray(categorization)) {
+      categorization.forEach((test) => {
+        const cleanedTitle = cleanedTestTitle(test.title);
+        testCategoryMap[cleanedTitle] = {
+          category: test.category,
+          subcategory: test.subcategory
+        };
+      });
+    }
+
+    function categorizeCase(testFullName) {
+      const cleanedName = cleanedTestTitle(testFullName);
+      const matches = Object.keys(testCategoryMap).filter(test => cleanedName.includes(test));
+      if (matches.length > 0) {
+        const bestMatchTitle = matches.reduce((a, b) => a.length > b.length ? a : b);
+        return testCategoryMap[bestMatchTitle];
+      }
+      return { category: "Uncategorized", subcategory: "General" };
+    }
+
+    // Configure environment variables to point tests at mock server
+    process.env.BASE_URL = process.env.BASE_URL || 'http://localhost:3001/v1';
+    process.env.API_KEY = process.env.API_KEY || 'test-api-key';
+    process.env.ACCESS_TOKEN = process.env.ACCESS_TOKEN || 'fake-token';
+    process.env.MOCK_PORT = process.env.MOCK_PORT || '3001';
+
+    console.log(`Tests will target mock server at: ${process.env.BASE_URL}`);
+
+    const jestConfig = {
+      rootDir: projectRoot,
+      testMatch: [`<rootDir>/${testFilePath}`],
+      verbose: true,
+      coverage: false,
+      runInBand: true,
+      useStderr: false
+    };
+
+    if (testNamePattern) {
+      jestConfig.testNamePattern = testNamePattern;
+      console.log("Using testNamePattern:", testNamePattern);
+    }
+
+    const startTime = Date.now();
+    const { results } = await runCLI(jestConfig, [projectRoot]);
+    const endTime = Date.now();
+    const totalTime = endTime - startTime;
+
+    console.log("Test run complete!");
+
+    const categorizedSummary = {};
+    let totalTestTime = 0;
+    let testCount = 0;
+
+    results.testResults.forEach(testFile => {
+      testFile.testResults.forEach(result => {
+        const { category, subcategory } = categorizeCase(result.fullName);
+        if (!categorizedSummary[category]) categorizedSummary[category] = {};
+        if (!categorizedSummary[category][subcategory]) {
+          categorizedSummary[category][subcategory] = { passed: 0, failed: 0, skipped: 0, tests: [] };
+        }
+
+        const entry = categorizedSummary[category][subcategory];
+        let failureMessages = null;
+
+        if (result.status === 'failed' && result.failureMessages.length > 0) {
+          failureMessages = result.failureMessages.map(stripAnsi);
+        }
+
+        const testTime = result.duration || 0;
+        totalTestTime += testTime;
+        testCount++;
+
+        entry.tests.push({
+          title: result.fullName,
+          status: result.status,
+          duration: testTime,
+          failureMessages: failureMessages || []
+        });
+
+        if (result.status === "passed") entry.passed++;
+        else if (result.status === "failed") entry.failed++;
+        else if (result.status === "pending") entry.skipped++;
+      });
+    });
+
+    const averageTimePerTest = testCount > 0 ? totalTestTime / testCount : 0;
+
+    const report = {
+      summary: {
+        totalTests: results.numTotalTests,
+        passed: results.numPassedTests,
+        failed: results.numFailedTests,
+        skipped: results.numPendingTests,
+        totalExecutionTime: totalTime,
+        totalTestTime: totalTestTime,
+        averageTimePerTest: averageTimePerTest,
+      },
+      categories: categorizedSummary
+    };
+
+    res.json({
+      success: true,
+      report
+    });
+
+  } catch (error) {
+    console.error('Error running tests:', error);
+    res.status(500).json({
+      error: 'Failed to run tests',
+      message: error.message
+    });
+  }
+});
+
+// Start mock server
+app.post('/api/mock-server/start', async (req, res) => {
+  try {
+    const { mockServerFile } = req.body;
+
+    if (!mockServerFile) {
+      return res.status(400).json({ error: 'Mock server file content is required' });
+    }
+
+    // Stop existing mock server if running
+    if (mockServerProcess) {
+      mockServerProcess.kill();
+      mockServerProcess = null;
+    }
+
+    // Write mock server file
+    const mockServerPath = path.join(__dirname, '..', 'generated-mock-server.js');
+    fs.writeFileSync(mockServerPath, mockServerFile, 'utf8');
+
+    // Start mock server with MOCK_PORT environment variable
+    const mockPort = process.env.MOCK_PORT || 3001;
+    mockServerProcess = spawn('node', [mockServerPath], {
+      cwd: path.join(__dirname, '..'),
+      stdio: 'pipe',
+      env: { ...process.env, MOCK_PORT: mockPort }
+    });
+
+    let serverStarted = false;
+    let startupError = null;
+
+    mockServerProcess.stdout.on('data', (data) => {
+      const output = data.toString();
+      console.log('Mock server:', output);
+      if (output.includes('listening on port') || output.includes('Mock server running')) {
+        serverStarted = true;
+      }
+    });
+
+    mockServerProcess.stderr.on('data', (data) => {
+      const errorOutput = data.toString();
+      console.error('Mock server error:', errorOutput);
+      if (errorOutput.includes('EADDRINUSE') || errorOutput.includes('already in use')) {
+        startupError = `Port ${mockPort} is already in use`;
+      } else if (errorOutput.includes('Failed to start')) {
+        startupError = errorOutput;
+      }
+    });
+
+    mockServerProcess.on('close', (code) => {
+      if (code === 0) {
+        console.log('Mock server stopped normally');
+      } else if (code === 1) {
+        console.error(`Mock server failed to start or crashed with exit code ${code}`);
+      } else {
+        console.log(`Mock server process exited with code ${code}`);
+      }
+      mockServerProcess = null;
+    });
+
+    // Wait longer for server to start (3 seconds)
+    await new Promise(resolve => setTimeout(resolve, 3000));
+
+    // Check if server started successfully
+    if (startupError) {
+      return res.status(500).json({
+        success: false,
+        error: 'Mock server failed to start',
+        message: startupError
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Mock server started',
+      port: parseInt(mockPort)
+    });
+
+  } catch (error) {
+    console.error('Error starting mock server:', error);
+    res.status(500).json({
+      error: 'Failed to start mock server',
+      message: error.message
+    });
+  }
+});
+
+// Stop mock server
+app.post('/api/mock-server/stop', (req, res) => {
+  try {
+    if (mockServerProcess) {
+      mockServerProcess.kill();
+      mockServerProcess = null;
+      res.json({ success: true, message: 'Mock server stopped' });
+    } else {
+      res.json({ success: false, message: 'No mock server running' });
+    }
+  } catch (error) {
+    console.error('Error stopping mock server:', error);
+    res.status(500).json({
+      error: 'Failed to stop mock server',
+      message: error.message
+    });
+  }
+});
+
+// Get mock server status
+app.get('/api/mock-server/status', (req, res) => {
+  res.json({
+    running: mockServerProcess !== null,
+    pid: mockServerProcess ? mockServerProcess.pid : null
+  });
 });
 
 // Start server
