@@ -9,10 +9,16 @@ The Jest tests must:
  General Testing Guidelines
 1. Use 'supertest' (preferred) or 'fetch' for making API calls.
 2. Structure the output using clear 'describe' and 'test' blocks for each endpoint and scenario.
-3. Use placeholders for configuration and secrets such as 'process.env.BASE_URL', 'process.env.API_KEY', or 'process.env.ACCESS_TOKEN'.
-4. Never include real secrets, credentials, or private URLs in your output.
-5. Keep the code properly formatted and runnable in a Jest environment (Node.js).
-6. Use CommonJS syntax — specifically 'require' instead of 'import' for all module imports (e.g., use `const request = require('supertest');`).
+3. **Configure the base URL to target the MOCK SERVER on port 3001:**
+   - Use: `const BASE_URL = process.env.BASE_URL || 'http://localhost:3001/v1';`
+   - The mock server runs on port 3001 with base path /v1
+   - **CRITICAL: NEVER default to port 3000 (that's the API server, not the mock server)**
+4. **Use environment variables with sensible test defaults:**
+   - `const API_KEY = process.env.API_KEY || 'test-api-key';`
+   - `const ACCESS_TOKEN = process.env.ACCESS_TOKEN || 'fake-token';`
+5. Never include real secrets, credentials, or private URLs in your output.
+6. Keep the code properly formatted and runnable in a Jest environment (Node.js).
+7. Use CommonJS syntax — specifically 'require' instead of 'import' for all module imports (e.g., use `const request = require('supertest');`).
 """
 
 """
@@ -171,13 +177,15 @@ The mock server must:
 
 1. **Framework & Setup**
    - Use Express.js framework
-   - Listen on port specified by `process.env.MOCK_PORT || 3000`
+   - Listen on port specified by `process.env.MOCK_PORT || 3001`
+   - **CRITICAL: The mock server MUST use port 3001 (NOT 3000) to avoid conflict with the API server**
+   - Port 3001 is reserved for the mock server; Port 3000 is used by the main API server (server/testgen-api.js)
    - Include CORS middleware
    - Parse JSON request bodies
    - Use CommonJS syntax (require, not import)
    - **Use environment-aware configuration:**
    ```js
-   const PORT = process.env.MOCK_PORT || 3000;
+   const PORT = process.env.MOCK_PORT || 3001;
    const BASE_PATH = '/v1'; // or from OpenAPI spec
    const API_KEY_DEFAULT = 'test-api-key'; // fallback for testing
    const RATE_LIMIT_MAX = process.env.NODE_ENV === 'test' ? 10000 : 20;
