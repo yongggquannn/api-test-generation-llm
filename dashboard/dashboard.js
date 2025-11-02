@@ -1,5 +1,3 @@
-l// dashboard.js — updated to support API Analysis sections & exec time detection
-
 let testReport = {};
 let llmRadarChart = null;
 let modelCompareChart = null;
