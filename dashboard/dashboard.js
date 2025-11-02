@@ -165,8 +165,8 @@ function renderDashboard(report) {
     });
   }
 
-  // --- 🔍 API Analysis (NEW) ---
-  // Extract endpoint/method analytics for deeper insights
+  
+  // API analysis
   const { endpointsMap, methodsMap, collectedDurations } = analyzeAPITests(categories);
 
   // Optionally display these results in dedicated charts/sections
@@ -174,7 +174,7 @@ function renderDashboard(report) {
     buildAPIAnalysisSections(report, endpointsMap, methodsMap);
   }
 
-
+  renderPerformanceMetrics(testReport);
 
   // --- Filter Event Listeners ---
   document.getElementById("categoryFilter").addEventListener("change", () => applyFilters(categories));
@@ -342,7 +342,7 @@ function showSummaryPanel(test) {
 
   const performanceHTML = `
     <details>
-      <summary><b>⏱️ Performance Metrics</b></summary>
+      <summary><b>Performance Metrics</b></summary>
       <p><b>Total Duration:</b> ${safe(test.duration, " ms")}</p>
       <p><b>Average Duration (Category):</b> ${safe(test.avgDuration, " ms")}</p>
     </details>
@@ -382,7 +382,7 @@ function buildAPIAnalysisSections(report, endpointsMap, methodsMap) {
   buildMethodTypePassRate(methodsMap);
 
   // Section 4: Assertions (Passed vs Failed) based on failureMessages presence
-  buildAssertionsChart(report);
+  buildAssertionsChart(report.categories);
 
   // Section 5: Top Failed Endpoints
   buildTopFailedEndpoints(endpointsMap);
@@ -538,6 +538,185 @@ function buildTopFailedEndpoints(endpointsMap) {
     options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
   });
 }
+
+
+// Performance Insights
+function renderPerformanceMetrics(report) {
+  const detailsDiv = document.getElementById("errorDetails");
+
+  // Always focus on report.categories if present
+  const categories = report.categories || report;
+
+  // --- Status Code Breakdown ---
+  const statusCounts = { "2xx": 0, "4xx": 0, "5xx": 0 };
+
+  Object.values(categories).forEach(subcats => {
+    Object.values(subcats).forEach(subcat => {
+      (subcat.tests || []).forEach(test => {
+        (test.failureMessages || []).forEach(msg => {
+          const m = msg.match(/\b(\d{3})\b/);
+          if (m) {
+            const code = parseInt(m[1]);
+            if (code >= 200 && code < 300) statusCounts["2xx"]++;
+            else if (code >= 400 && code < 500) statusCounts["4xx"]++;
+            else if (code >= 500 && code < 600) statusCounts["5xx"]++;
+          }
+        });
+      });
+    });
+  });
+
+  const ctxStatus = document.getElementById("statusCodeChart")?.getContext("2d");
+  if (ctxStatus) {
+    new Chart(ctxStatus, {
+      type: "bar",
+      data: {
+        labels: Object.keys(statusCounts),
+        datasets: [{
+          label: "Responses",
+          data: Object.values(statusCounts),
+          backgroundColor: ["#16a34a", "#f59e0b", "#ef4444"],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, title: { display: true, text: "Count" } } }
+      }
+    });
+  }
+
+  // --- Response Time Distribution ---
+  const durations = [];
+  Object.values(categories).forEach(subcats => {
+    Object.values(subcats).forEach(subcat => {
+      (subcat.tests || []).forEach(test => {
+        if (typeof test.duration === "number") durations.push(test.duration);
+      });
+    });
+  });
+
+  if (durations.length) {
+    const sorted = [...durations].sort((a, b) => a - b);
+    const avg = sorted.reduce((a, b) => a + b, 0) / sorted.length;
+    const min = sorted[0];
+    const max = sorted[sorted.length - 1];
+    const p95 = sorted[Math.floor(sorted.length * 0.95)];
+
+    const ctxResp = document.getElementById("responseTimeChart")?.getContext("2d");
+    if (ctxResp) {
+      new Chart(ctxResp, {
+        type: "bar",
+        data: {
+          labels: ["Min", "Average", "95th Percentile", "Max"],
+          datasets: [{
+            label: "Response Time (ms)",
+            data: [min, avg.toFixed(1), p95, max],
+            backgroundColor: ["#22c55e", "#3b82f6", "#f59e0b", "#ef4444"],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.raw} ms` } }
+          },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: "Milliseconds (ms)" } }
+          }
+        }
+      });
+    }
+  }
+
+  // --- Error & Failure Insights ---
+  const reasonCounts = { "Assertion Failed": 0, "Invalid Response": 0, "Schema Validation Failed": 0 };
+  const errorCodes = { 400: 0, 401: 0, 403: 0, 404: 0, 422: 0, 500: 0 };
+  const reasonToTests = {}, codeToTests = {};
+
+  Object.values(categories).forEach(subcats => {
+    Object.values(subcats).forEach(subcat => {
+      (subcat.tests || []).forEach(test => {
+        if (test.status === "failed") {
+          (test.failureMessages || []).forEach(msg => {
+            if (/assert|expect\(received\)/i.test(msg)) {
+              reasonCounts["Assertion Failed"]++;
+              (reasonToTests["Assertion Failed"] ||= []).push(test.title);
+            }
+            if (/invalid/i.test(msg)) {
+              reasonCounts["Invalid Response"]++;
+              (reasonToTests["Invalid Response"] ||= []).push(test.title);
+            }
+            if (/schema validation/i.test(msg)) {
+              reasonCounts["Schema Validation Failed"]++;
+              (reasonToTests["Schema Validation Failed"] ||= []).push(test.title);
+            }
+
+            const code = msg.match(/\b(400|401|403|404|422|500)\b/);
+            if (code) {
+              errorCodes[code[1]]++;
+              (codeToTests[code[1]] ||= []).push(test.title);
+            }
+          });
+        }
+      });
+    });
+  });
+
+  const ctxErrType = document.getElementById("errorTypeChart")?.getContext("2d");
+  if (ctxErrType) {
+    new Chart(ctxErrType, {
+      type: "bar",
+      data: {
+        labels: Object.keys(reasonCounts),
+        datasets: [{ data: Object.values(reasonCounts), backgroundColor: "#ef4444" }]
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        onClick: (e, el) => {
+          if (el.length) {
+            const i = el[0].index, key = Object.keys(reasonCounts)[i];
+            showErrorDetails(key, reasonToTests[key]);
+          }
+        }
+      }
+    });
+  }
+
+  const ctxErrCode = document.getElementById("errorStatusChart")?.getContext("2d");
+  if (ctxErrCode) {
+    new Chart(ctxErrCode, {
+      type: "pie",
+      data: {
+        labels: Object.keys(errorCodes),
+        datasets: [{
+          data: Object.values(errorCodes),
+          backgroundColor: ["#ef4444","#f59e0b","#3b82f6","#22c55e","#a855f7","#64748b"]
+        }]
+      },
+      options: {
+        plugins: { legend: { position: "top" } },
+        onClick: (e, el) => {
+          if (el.length) {
+            const i = el[0].index, key = Object.keys(errorCodes)[i];
+            showErrorDetails(`HTTP ${key}`, codeToTests[key]);
+          }
+        }
+      }
+    });
+  }
+
+  function showErrorDetails(title, tests = []) {
+    if (!detailsDiv) return;
+    if (!tests.length) {
+      detailsDiv.innerHTML = `<h4>${title}</h4><p>No test cases found.</p>`;
+      return;
+    }
+    detailsDiv.innerHTML = `<h4>${title}</h4><ul>${tests.map(t => `<li>${t}</li>`).join("")}</ul>`;
+  }
+}
+
 
 
 

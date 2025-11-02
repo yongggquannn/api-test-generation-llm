@@ -116,19 +116,16 @@
     }
 
 
-
   </style>
 </head>
 <body>
-  <h1>🚀 API Test Analytics Dashboard </h1>
+  <h1>API Test Analytics Dashboard </h1>
   <p class="lead">Combined view for API test-case generation quality and multi-model evaluation. Timeline, performance, and failure insights to help prioritize fixes.</p>
 
   <div class="tabs">
     <button class="tablink active" onclick="openTab('Overview', this)">Overview</button>
-    <button class="tablink" onclick="openTab('TestMetrics', this)">Test Metrics</button>
     <button class="tablink" onclick="openTab('APIAnalysis', this)">API Analysis</button>
-    <button class="tablink" onclick="openTab('PerformanceMetrics', this)">Performance</button>
- 
+    <button class="tablink" onclick="openTab('PerformanceMetrics', this)">Performance Metrics</button>
   </div>
 
   <!-- Overview -->
@@ -204,71 +201,11 @@
     </div>
   </div>
 
-  <!-- Test Metrics -->
-<div id="TestMetrics" class="tabcontent">
-  <div style="display:flex; justify-content:space-between; align-items:center;">
-    <h3 style="margin:0">📊 Test Results</h3>
-    <div style="display:flex; gap:8px; align-items:center;">
-      <label>Category</label>
-      <select id="categoryFilter"></select>
-      <label>Status</label>
-      <select id="statusFilter">
-        <option value="All">All</option>
-        <option value="passed">Passed</option>
-        <option value="failed">Failed</option>
-        <option value="skipped">Skipped</option>
-      </select>
-      <button class="primary" id="resetFilter">Reset</button>
-    </div>
-  </div>
-
-  <div class="grid" style="margin-top:14px;">
-    <!-- Left: Detailed Test Table -->
-    <div class="card" style="grid-column: span 2;">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h4 style="margin:0">Detailed Test Cases</h4>
-        <div class="small">Showing <span id="shownCount">0</span> results</div>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Category</th>
-            <th>Subcategory</th>
-            <th>Test Case</th>
-            <th>Status</th>
-            <th>View Summary</th>
-          </tr>
-        </thead>
-        <tbody id="testTable"></tbody>
-      </table>
-    </div>
-
-    <!-- Right: Summary KPIs -->
-    <div class="card">
-      <h4 style="margin:0 0 8px 0">Summary</h4>
-      <div class="kpi"><h3>Passed</h3><div class="value" id="totalPassed">0</div></div>
-      <div class="kpi"><h3>Failed</h3><div class="value" id="totalFailed">0</div></div>
-      <div class="kpi"><h3>Skipped</h3><div class="value" id="totalSkipped">0</div></div>
-      <div style="margin-top:10px;">
-        <div class="small">Filter by category or status to update the table and summary.</div>
-      </div>
-
-      <!-- Inline modal below summary KPIs -->
-      <div id="summaryModal" class="summary-panel">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h4 id="modalTitle" style="margin:0;">Test Summary</h4>
-          <span id="closeModal" style="cursor:pointer; font-size:18px;">✖</span>
-        </div>
-        <div id="summaryDetails" style="margin-top:10px; font-size:0.9rem; color:#333;"></div>
-      </div>
-    </div>
-  </div>
-</div>
 
   <!-- API Analysis -->
 <div id="APIAnalysis" class="tabcontent">
   <div style="display:flex; justify-content:space-between; align-items:center;">
-    <h3 style="margin:0">📊 API-wise Test Result Summary</h3>
+    <h3 style="margin:0">API-wise Test Result Summary</h3>
     <div style="display:flex; gap:12px; align-items:center;">
       <label style="font-weight:600">Section</label>
       <select id="apiSectionSelect">
@@ -281,45 +218,68 @@
     </div>
   </div>
 
-  <!-- === Section 1: API-wise Test Result Summary (existing content moved here) === -->
   <div id="apiSummarySection" style="margin-top:14px;">
-    <div class="grid">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h4 style="margin:0">Test Case Metrics</h4>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <label>Category</label>
+        <select id="categoryFilter"></select>
+        <label>Status</label>
+        <select id="statusFilter">
+          <option value="All">All</option>
+          <option value="passed">Passed</option>
+          <option value="failed">Failed</option>
+          <option value="skipped">Skipped</option>
+        </select>
+        <button class="primary" id="resetFilter">Reset</button>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:14px;">
+      <!-- Left Panel: Detailed Test Cases -->
       <div class="card" style="grid-column: span 2;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <h4 style="margin:0">Detailed Test Cases</h4>
           <div class="small">Showing <span id="shownCount">0</span> results</div>
         </div>
-        <div style="margin-top:8px;" class="filters">
-          <label>Category</label>
-          <select id="categoryFilter"></select>
-          <label>Status</label>
-          <select id="statusFilter">
-            <option value="All">All</option>
-            <option value="passed">Passed</option>
-            <option value="failed">Failed</option>
-            <option value="skipped">Skipped</option>
-          </select>
-          <button class="primary" id="resetFilter">Reset</button>
-        </div>
+
         <table>
           <thead>
-            <tr><th>Category</th><th>Subcategory</th><th>Test Case</th><th>Status</th></tr>
+            <tr>
+              <th>Category</th>
+              <th>Subcategory</th>
+              <th>Test Case</th>
+              <th>Status</th>
+              <th>View Summary</th>
+            </tr>
           </thead>
           <tbody id="testTable"></tbody>
         </table>
       </div>
 
+      <!-- Right Panel: Summary Cards + Inline Modal -->
       <div class="card">
         <h4 style="margin:0 0 8px 0">Summary</h4>
         <div class="kpi"><h3>Passed</h3><div class="value" id="totalPassed">0</div></div>
         <div class="kpi"><h3>Failed</h3><div class="value" id="totalFailed">0</div></div>
         <div class="kpi"><h3>Skipped</h3><div class="value" id="totalSkipped">0</div></div>
+
         <div style="margin-top:10px;">
           <div class="small">Filter by category or status to update the table and summary.</div>
+        </div>
+
+        <!-- Inline Summary Modal -->
+        <div id="summaryModal" class="summary-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h4 id="modalTitle" style="margin:0;">Test Summary</h4>
+            <span id="closeModal" style="cursor:pointer; font-size:18px;">✖</span>
+          </div>
+          <div id="summaryDetails" style="margin-top:10px; font-size:0.9rem; color:#333;"></div>
         </div>
       </div>
     </div>
   </div>
+
 
   <!-- === Section 2: Endpoint-wise Performance Comparison === -->
   <div id="endpointPerfSection" style="display:none; margin-top:14px;">
@@ -365,42 +325,42 @@
 </div>
 
 
-
-
-
-
-  <!-- Performance -->
+ <!-- PERFORMANCE METRICS -->
 <div id="PerformanceMetrics" class="tabcontent">
-  <h3>⚡ Performance Metrics</h3>
-  <div class="grid" style="margin-top:12px;">
-    <div class="card">
-      <h4 style="margin:0">Response Time Distribution</h4>
-      <canvas id="responseTimeChart" height="160"></canvas>
-      <div class="sub">Avg/min/max and 95th percentile by endpoint (simulated).</div>
-    </div>
+  <h3>Performance Metrics</h3>
 
-    <div class="card">
-      <h4 style="margin:0">Status Code Breakdown</h4>
-      <canvas id="statusCodeChart" height="160"></canvas>
-      <div class="sub">Distribution of 2xx / 4xx / 5xx responses from test runs.</div>
-    </div>
+  <div class="tabs" style="margin-top:10px;">
+    <button class="tablink sub active" onclick="openSubTab('PerfMain', this)">Main Metrics</button>
+    <button class="tablink sub" onclick="openSubTab('ErrorInsightsSub', this)">Error & Failure Insights</button>
+  </div>
 
+  <!-- MAIN METRICS -->
+  <div id="PerfMain" class="tabcontent sub active">
     <div class="card">
-      <h4 style="margin:0">Slowest Endpoints</h4>
-      <canvas id="slowEndpointsChart" height="160"></canvas>
-      <div class="sub">Endpoints with the highest average response time.</div>
+      <h4>Status Code Breakdown</h4>
+      <canvas id="statusCodeChart" height="150"></canvas>
     </div>
+    <div class="card" style="margin-top:20px;">
+      <h4>Response Time Distribution (Box & Whisker)</h4>
+      <canvas id="responseTimeChart" height="150"></canvas>
+    </div>
+  </div>
+
+  <!-- ERROR INSIGHTS -->
+  <div id="ErrorInsightsSub" class="tabcontent sub">
+    <div class="grid" style="margin-top:12px;">
+      <div class="card">
+        <h4>Common Failure Reasons</h4>
+        <canvas id="errorTypeChart" height="150"></canvas>
+      </div>
+      <div class="card">
+        <h4>Error Status Code Distribution</h4>
+        <canvas id="errorStatusChart" height="150"></canvas>
+      </div>
+    </div>
+    <div id="errorDetails" style="margin-top:20px;"></div>
   </div>
 </div>
-
-  <!-- Model Comparison -->
-  <div id="ModelComparison" class="tabcontent">
-    <h3>🔀 Multi-Model Comparison</h3>
-    <div class="card" style="margin-top:12px;">
-      <canvas id="modelCompareChart" height="200"></canvas>
-      <div class="sub">Compare accuracy and performance scores across models. Use this to pick a primary generator for API tests.</div>
-    </div>
-  </div>
 
   <script src="./dashboard.js"></script>
   <script>
@@ -411,6 +371,12 @@
       el.classList.add('active');
       // smooth scroll small UI nudge
       window.scrollTo({top:0, behavior:'smooth'});
+    }
+    function openSubTab(name, el){
+      document.querySelectorAll('.tabcontent.sub').forEach(t => t.classList.remove('active'));
+      document.getElementById(name).classList.add('active');
+      document.querySelectorAll('.tablink.sub').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
     }
   </script>
 </body>
