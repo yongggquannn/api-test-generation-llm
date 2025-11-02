@@ -1,8 +1,8 @@
 You are an expert API QA engineer and JavaScript developer.
 
 Using the OpenAPI specification provided below, generate a single Jest test file named 'api.test.js' that thoroughly tests every endpoint and method in the specification.
-Generate two alternate versions with different organizational structures (grouped by endpoint vs. by test category)
 Your code should reflect industry-standard QA practices and Jest syntax.
+Organize tests by endpoint (grouped by API paths like '/pets', '/pets/{petId}', etc.).
 
 """
 The Jest tests must:
@@ -76,21 +76,36 @@ The Jest tests must:
  Include cache validation tests ('ETag', 'If-Modified-Since' headers).
  Assert that throttled requests return appropriate error messages.
 
+ Important: Mock server rate limits should be environment-aware to avoid false test failures:
+ - Use high limits in test mode: `const RATE_LIMIT_MAX = process.env.NODE_ENV === 'test' ? 10000 : 20;`
+ - Only dedicated rate limiting stress tests should expect 429 responses
+ - Normal functional tests should not be blocked by rate limiting
+
  8. Security & Edge Cases
 
  Test for:
- SQL injection and XSS attack payloads in text fields.
+ SQL injection and XSS attack payloads in text fields (e.g., "'; DROP TABLE users;--", "<script>alert(1)</script>", "<img src=x onerror=alert(1)>").
  Large or deeply nested JSON payloads.
  Missing or invalid 'Content-Type' headers.
  CORS and CSRF handling behavior.
  Validate that the server rejects dangerous input cleanly and safely.
 
+ Important: These tests MUST fail (return 400/422) when the mock server receives dangerous input.
+ The mock server must implement security validation, not just the tests.
+
  9. Structure & Maintainability
 
  Add reusable test data factories or helper functions for generating objects.
- Include setup and teardown hooks for test isolation ('beforeAll', 'afterEach', etc.).
+ Include setup and teardown hooks for test isolation.
  Support tagging or grouping of tests (for example, smoke, regression).
  Keep tests modular and readable for long-term maintainability.
+
+ Critical Test Isolation Requirements:
+ - Use 'beforeEach' (not 'beforeAll') for resources that will be modified or deleted in tests
+ - Each test should have its own fresh resource to avoid test interdependencies
+ - Group destructive operations (DELETE) separately from validation tests
+ - Avoid sharing resources across tests that modify or delete them
+ - Example: If a test suite has a DELETE test, subsequent tests should recreate resources in beforeEach
 
 """
 Example Test Case Structure
@@ -160,6 +175,14 @@ The mock server must:
    - Include CORS middleware
    - Parse JSON request bodies
    - Use CommonJS syntax (require, not import)
+   - **Use environment-aware configuration:**
+   ```js
+   const PORT = process.env.MOCK_PORT || 3000;
+   const BASE_PATH = '/v1'; // or from OpenAPI spec
+   const API_KEY_DEFAULT = 'test-api-key'; // fallback for testing
+   const RATE_LIMIT_MAX = process.env.NODE_ENV === 'test' ? 10000 : 20;
+   ```
+   - Make rate limits, logging, and other behaviors configurable via environment variables
 
 2. **Endpoint Implementation**
    - Implement ALL endpoints from the OpenAPI specification
@@ -198,18 +221,87 @@ The mock server must:
    - Return 405 for unsupported HTTP methods
    - Include error response body with `code` and `message` properties
 
+   **CRITICAL: Add Express error handling middleware for malformed JSON:**
+   Must be added AFTER bodyParser.json() middleware:
+   ```js
+   app.use((err, req, res, next) => {
+     if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+       return res.status(400).json({ code: 400, message: 'Malformed JSON' });
+     }
+     next();
+   });
+   ```
+   This prevents server crashes when receiving malformed JSON payloads.
+
 7. **Validation**
    - Validate required fields in request bodies
    - Check enum values against schema definitions
    - Validate data types match schema requirements
-   - Return appropriate error codes for validation failures
+   - **CRITICAL: STRICTLY reject any fields NOT defined in the OpenAPI schema**
+   - **DO NOT hardcode test field names (like 'extraField', 'unexpected', 'evil') in allowed fields lists**
+   - **ONLY allow fields explicitly defined in the OpenAPI schema for each endpoint**
+   - Return 422 for validation errors with detailed error messages in format: `{ code: 422, message: 'Validation failed', errors: [{ field: 'fieldName', message: 'error details' }] }`
+   - Extra/unexpected fields should trigger validation errors, not be silently ignored
 
-8. **Startup & Logging**
+8. **Security Input Validation**
+   - **CRITICAL: Implement security validation to reject dangerous input patterns**
+   - Create a reusable validation function to detect malicious patterns:
+   ```js
+   function containsDangerousPatterns(str) {
+     if (typeof str !== 'string') return false;
+     const dangerousPatterns = [
+       /<script/i,           // XSS: script tags
+       /javascript:/i,       // XSS: javascript protocol
+       /onerror=/i,          // XSS: event handlers
+       /onclick=/i,          // XSS: event handlers
+       /';.*drop/i,          // SQL: DROP statements
+       /';.*delete/i,        // SQL: DELETE statements
+       /';.*insert/i,        // SQL: INSERT statements
+       /';.*update/i,        // SQL: UPDATE statements
+       /--$/,                // SQL: comment markers
+       /<img.*onerror/i      // XSS: img with onerror
+     ];
+     return dangerousPatterns.some(pattern => pattern.test(str));
+   }
+   ```
+   - Apply this validation to ALL user-supplied text fields (names, usernames, descriptions, etc.)
+   - Return 400 or 422 with appropriate error message when dangerous patterns detected
+   - Add to validation functions for each resource type
+
+9. **Startup & Logging**
    - Display startup message showing server URL and port
    - Log all available endpoints on startup
    - Log incoming requests (method, path, summary)
+   - Display configuration on startup (API keys, rate limits, environment mode)
 
 """
+
+"""
+Pre-Generation Checklist
+
+Before generating the code, verify these critical requirements are met:
+
+**Mock Server Must Have:**
+- [ ] Error middleware that catches malformed JSON (SyntaxError handler)
+- [ ] Environment-aware rate limiting (high limits in test mode)
+- [ ] Strict field validation that rejects ANY fields not in OpenAPI schema
+- [ ] Security validation function that rejects SQL injection patterns
+- [ ] Security validation function that rejects XSS patterns (script tags, onerror, etc.)
+- [ ] Security validation applied to all user text input fields
+- [ ] Proper error responses with code and message properties
+- [ ] NO hardcoded test field names in validation allowed lists
+- [ ] Support for both API key and Bearer token authentication
+- [ ] Startup logging showing configuration (port, rate limits, keys)
+
+**Test File Must Have:**
+- [ ] beforeEach hooks for resources that get modified/deleted
+- [ ] Factory functions for generating test data (genPet, genUser, etc.)
+- [ ] Tests are isolated and don't depend on execution order
+- [ ] Environment variables for configuration (BASE_URL, API_KEY, ACCESS_TOKEN)
+- [ ] Security tests that expect 400/422 for SQL injection payloads
+- [ ] Security tests that expect 400/422 for XSS payloads
+- [ ] Rate limiting tests clearly separated and documented
+- [ ] Schema validation using ajv for all response bodies
 
 """
 Output Format
