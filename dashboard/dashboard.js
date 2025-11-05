@@ -10,9 +10,10 @@ let topFailedChart = null;
 //load dashboard
 async function loadDashboard() {
   try {
-    const response = await fetch('./4.1.testreport.json');
+    const response = await fetch('./outputs/4.1.testreport.json');
     testReport = await response.json();
     renderDashboard(testReport);
+    
   } catch (err) {
     console.error('Error loading test report:', err);
     alert('Check console log for specific error');
@@ -158,6 +159,9 @@ function renderDashboard(report) {
 
   // --- Initialize Table & Summary ---
   applyFilters(categories);
+
+  // LLM Eval 
+  fetchLLMEvaluation();
 
   if (report.summary) {
     updateSummaryCards(report.summary);
@@ -739,7 +743,133 @@ function renderPerformanceMetrics(report) {
 
 
 
+// LLM Model Eval Radar Chart
+function renderLLMEvaluationChart(modelData = null) {
+  const ctx = document.getElementById("llmRadarChart")?.getContext("2d");
+  if (!ctx) return;
 
+  const labels = [
+    "Coverage Depth",
+    "Schema Validation",
+    "Error Handling",
+    "Performance",
+    "Security",
+    "Modularity",
+    "Readability",
+    "Execution Speed",
+    "Framework Compatibility",
+    "Ease of Extension"
+  ];
+
+  // Define color palette
+  const colors = ["#16a34a", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6", "#10b981"];
+
+  // ✅ Default placeholder dataset (renders when no data yet)
+  let datasets = [
+    {
+      label: "Awaiting Model Evaluation",
+      data: Array(labels.length).fill(0),
+      borderColor: "#d1d5db",
+      backgroundColor: "rgba(209,213,219,0.2)",
+      pointBackgroundColor: "#d1d5db",
+      borderDash: [5, 5]
+    }
+  ];
+
+  // ✅ If real model data exists, build datasets dynamically
+  if (modelData && Object.keys(modelData).length > 0) {
+    datasets = Object.entries(modelData).map(([modelName, scores], idx) => ({
+      label: modelName,
+      data: scores,
+      fill: true,
+      backgroundColor: `${colors[idx % colors.length]}33`,
+      borderColor: colors[idx % colors.length],
+      pointBackgroundColor: colors[idx % colors.length]
+    }));
+  }
+
+  // Destroy previous chart instance if re-rendering
+  if (window.llmRadarInstance) window.llmRadarInstance.destroy();
+
+  window.llmRadarInstance = new Chart(ctx, {
+    type: "radar",
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      scales: {
+        r: {
+          beginAtZero: true,
+          max: 5,
+          ticks: { stepSize: 1 },
+          grid: { color: "rgba(0,0,0,0.1)" },
+          angleLines: { color: "rgba(0,0,0,0.1)" },
+          pointLabels: { font: { size: 12 } }
+        }
+      },
+      plugins: {
+        legend: { position: "bottom" },
+        title: {
+          display: true,
+          text: modelData
+            ? "LLM-Generated API Test Suite Comparison"
+            : "Awaiting LLM Evaluation Results"
+        }
+      }
+    }
+  });
+}
+
+// LLM Model Eval Score Table
+function renderLLMScoreSummary(modelScores = null) {
+  const tbody = document.getElementById("llmSummaryBody");
+  if (!tbody) return;
+
+  // Clear existing rows
+  tbody.innerHTML = "";
+
+  if (!modelScores || Object.keys(modelScores).length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#6b7280;">Awaiting LLM output...</td></tr>`;
+    return;
+  }
+
+  Object.entries(modelScores).forEach(([model, scores]) => {
+    // Calculate metrics
+    const technical = scores.slice(0, 5).reduce((a, b) => a + b, 0);
+    const practical = scores.slice(5).reduce((a, b) => a + b, 0);
+    const total = ((technical / 25) * 70 + (practical / 25) * 30).toFixed(0); // Weighted total
+
+    const row = `
+      <tr>
+        <td><strong>${model}</strong></td>
+        <td>${technical} / 25</td>
+        <td>${practical} / 25</td>
+        <td><strong>${total}</strong></td>
+      </tr>
+    `;
+    tbody.insertAdjacentHTML("beforeend", row);
+  });
+}
+
+
+
+
+
+
+  async function fetchLLMEvaluation() {
+  try {
+    const res = await fetch("./llm_eval_scores.json");
+    const data = await res.json();
+    console.log("Fetched LLM Evaluation Data:", data);
+    renderLLMEvaluationChart(data);
+    renderLLMScoreSummary(data);
+  } catch (err) {
+    console.error("Failed to fetch LLM evaluation data", err);
+
+    renderLLMEvaluationChart(); // render placeholder
+    renderLLMScoreSummary();    // render placeholder
+
+  }
+}
 
 
 

@@ -126,6 +126,7 @@
     <button class="tablink active" onclick="openTab('Overview', this)">Overview</button>
     <button class="tablink" onclick="openTab('APIAnalysis', this)">API Analysis</button>
     <button class="tablink" onclick="openTab('PerformanceMetrics', this)">Performance Metrics</button>
+    <button class="tablink" onclick="openTab('LLMEvaluation',this)" id="llmTabBtn">LLM Model Evaluation</button>
   </div>
 
   <!-- Overview -->
@@ -361,6 +362,68 @@
     <div id="errorDetails" style="margin-top:20px;"></div>
   </div>
 </div>
+
+<!-- 🤖 LLM Model Evaluation Tab -->
+<div id="LLMEvaluation" class="tabcontent">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h3 style="margin:0;">LLM Model Evaluation</h3>
+    <div class="small">Comparing LLM-generated API test suites on coverage, performance, and maintainability.</div>
+  </div>
+
+  <!-- Radar Chart + Summary Table -->
+  <div class="grid" style="margin-top:14px;">
+    <div class="card" style="grid-column: span 2;">
+      <h4 style="margin-bottom:8px;">Model Comparison Radar Chart</h4>
+      <canvas id="llmRadarChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h4 style="margin-bottom:8px;">Weighted Score Summary</h4>
+      <table>
+        <thead>
+          <tr><th>Model</th><th>Technical (1–5)</th><th>Practical (6–10)</th><th>Total (/100)</th></tr>
+        </thead>
+        <tbody id="llmSummaryBody">
+          <tr><td colspan="4" style="text-align:center;color:#6b7280;">Awaiting LLM output...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Evaluation Explanation Section -->
+  <div class="card" style="margin-top:20px;">
+    <h4 style="margin-bottom:8px;">Evaluation Framework & Metrics</h4>
+    <p>
+      Each LLM-generated test suite was evaluated using ten weighted metrics that measure both
+      <strong>technical test quality</strong> and <strong>practical maintainability</strong>. 
+      The metrics and their justifications are summarized below.
+    </p>
+    <table style="font-size:0.9rem;">
+      <thead>
+        <tr><th>#</th><th>Metric</th><th>Weight</th><th>Justification</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>Coverage Depth & Scenario Diversity</td><td>20%</td><td>Measures how thoroughly endpoints, CRUD, and edge cases are tested.</td></tr>
+        <tr><td>2</td><td>Schema Validation & Assertion Robustness</td><td>15%</td><td>Assesses accuracy of response validation against schemas and assertions.</td></tr>
+        <tr><td>3</td><td>Error Handling & Negative Testing</td><td>15%</td><td>Evaluates handling of invalid data, missing params, and unauthorized access.</td></tr>
+        <tr><td>4</td><td>Performance & Response Metrics</td><td>10%</td><td>Examines timing, rate limits, and latency validation.</td></tr>
+        <tr><td>5</td><td>Security Edge Cases</td><td>10%</td><td>Checks inclusion of auth, injection, and data protection tests.</td></tr>
+        <tr><td>6</td><td>Modularity & Maintainability</td><td>10%</td><td>Tests are structured with reusable, scalable design.</td></tr>
+        <tr><td>7</td><td>Readability & Clarity</td><td>5%</td><td>Assesses naming, comments, and overall code clarity.</td></tr>
+        <tr><td>8</td><td>Execution Speed / Efficiency</td><td>5%</td><td>Faster tests improve feedback loops in CI/CD.</td></tr>
+        <tr><td>9</td><td>Framework Compatibility</td><td>5%</td><td>Ensures tests run seamlessly in Jest or CI environments.</td></tr>
+        <tr><td>10</td><td>Ease of Extension / Automation Integration</td><td>5%</td><td>Evaluates how easily new tests or LLM outputs can be integrated.</td></tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top:10px;">
+      Metrics 1–5 capture <strong>technical robustness (70%)</strong> while metrics 6–10 assess 
+      <strong>practical maintainability (30%)</strong>, ensuring a balanced evaluation.
+    </p>
+  </div>
+</div>
+
+
 
   <script src="./dashboard.js"></script>
   <script>
