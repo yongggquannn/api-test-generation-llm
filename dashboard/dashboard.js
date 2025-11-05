@@ -853,9 +853,7 @@ function renderLLMScoreSummary(modelScores = null) {
 
 
 
-
-
-  async function fetchLLMEvaluation() {
+async function fetchLLMEvaluation() {
   try {
     const res = await fetch("./llm_eval_scores.json");
     const data = await res.json();
@@ -873,8 +871,5 @@ function renderLLMScoreSummary(modelScores = null) {
 
 
 
-
-// -------------------------
-// --- Initialize ---
-// -------------------------
+// init dashboard
 loadDashboard();
