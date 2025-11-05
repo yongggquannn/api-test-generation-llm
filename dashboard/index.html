@@ -95,19 +95,37 @@
     /* small legend row */
     .legend { display:flex; gap:12px; align-items:center; margin-top:8px; }
     .legend .dot { width:10px; height:10px; border-radius:999px; display:inline-block; margin-right:6px; }
+
+    .summary-panel {
+      display: none; /* hidden until user clicks "View" */
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 10px;
+      background-color: #f9fafb;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      animation: fadeIn 0.25s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .summary-panel p {
+      margin: 6px 0;
+    }
+
+
   </style>
 </head>
 <body>
-  <h1>🚀 API Test Analytics Dashboard </h1>
-  <p class="lead">Combined view for API test-case generation quality and multi-model evaluation. Timeline, performance, and failure insights to help prioritize fixes.</p>
+  <h1>API Test Analytics Dashboard </h1>
+  <p class="lead">End-to-end visibility into API quality, test coverage, and performance efficiency.</p>
 
   <div class="tabs">
     <button class="tablink active" onclick="openTab('Overview', this)">Overview</button>
-    <button class="tablink" onclick="openTab('TestMetrics', this)">Test Metrics</button>
-    <button class="tablink" onclick="openTab('PerformanceMetrics', this)">Performance</button>
-    <button class="tablink" onclick="openTab('ErrorInsights', this)">Error Insights</button>
-    <button class="tablink" onclick="openTab('LLMEval', this)">LLM Evaluation</button>
-    <button class="tablink" onclick="openTab('ModelComparison', this)">Model Comparison</button>
+    <button class="tablink" onclick="openTab('APIAnalysis', this)">API Analysis</button>
+    <button class="tablink" onclick="openTab('PerformanceMetrics', this)">Performance Metrics</button>
   </div>
 
   <!-- Overview -->
@@ -133,6 +151,7 @@
           </div>
         </div>
         <div style="margin-top:14px; display:flex; gap:12px;">
+          
           <div class="overview-card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div><strong id="totalAPIs">--</strong><div class="small">APIs Tested</div></div>
@@ -140,6 +159,7 @@
             </div>
             <div class="small">How many distinct endpoints were covered by generated tests.</div>
           </div>
+
           <div class="overview-card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div><strong id="avgExec">-- ms</strong><div class="small">Avg Exec Time</div></div>
@@ -147,6 +167,7 @@
             </div>
             <div class="small">Average response-time estimate derived from last run (simulated).</div>
           </div>
+
           <div class="overview-card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div><strong id="coverageVal">--</strong><div class="small">Coverage (test count)</div></div>
@@ -154,14 +175,18 @@
             </div>
             <div class="small">Quick trend of test count over recent builds.</div>
           </div>
+
+          <div class="overview-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div><strong id="totalExec">-- ms</strong><div class="small">Total exec time</div></div>
+              <canvas id="sparkTotalExec" class="sparkline"></canvas>
+            </div>
+            <div class="small">Sum of execution times for tests in the last run (if available).</div>
+          </div>
+
         </div>
       </div>
 
-      <div style="width:360px;" class="card">
-        <h3 style="margin:0 0 8px 0">Model Snapshot</h3>
-        <div id="modelSnapshot" style="display:flex; flex-direction:column; gap:8px;"></div>
-        <div class="sub">Top-performing models by accuracy and performance score. Use the Model Comparison tab for deeper analysis.</div>
-      </div>
     </div>
 
     <div class="card" style="margin-top:14px;">
@@ -176,10 +201,26 @@
     </div>
   </div>
 
-  <!-- Test Metrics -->
-  <div id="TestMetrics" class="tabcontent">
+
+  <!-- API Analysis -->
+<div id="APIAnalysis" class="tabcontent">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h3 style="margin:0">API-wise Test Result Summary</h3>
+    <div style="display:flex; gap:12px; align-items:center;">
+      <label style="font-weight:600">Section</label>
+      <select id="apiSectionSelect">
+        <option value="apiSummary">API-wise Test Result Summary</option>
+        <option value="endpointPerf">Endpoint-wise Performance Comparison</option>
+        <option value="methodPassRate">Method Type pass rate</option>
+        <option value="assertions">Assertions (Passed VS Failed)</option>
+        <option value="topFailed">Top Failed Endpoints (By Frequency Or Severity)</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="apiSummarySection" style="margin-top:14px;">
     <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h3 style="margin:0">📊 Test Results</h3>
+      <h4 style="margin:0">Test Case Metrics</h4>
       <div style="display:flex; gap:8px; align-items:center;">
         <label>Category</label>
         <select id="categoryFilter"></select>
@@ -195,107 +236,131 @@
     </div>
 
     <div class="grid" style="margin-top:14px;">
+      <!-- Left Panel: Detailed Test Cases -->
       <div class="card" style="grid-column: span 2;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <h4 style="margin:0">Detailed Test Cases</h4>
           <div class="small">Showing <span id="shownCount">0</span> results</div>
         </div>
+
         <table>
           <thead>
-            <tr><th>Category</th><th>Subcategory</th><th>Test Case</th><th>Status</th></tr>
+            <tr>
+              <th>Category</th>
+              <th>Subcategory</th>
+              <th>Test Case</th>
+              <th>Status</th>
+              <th>View Summary</th>
+            </tr>
           </thead>
           <tbody id="testTable"></tbody>
         </table>
       </div>
 
+      <!-- Right Panel: Summary Cards + Inline Modal -->
       <div class="card">
         <h4 style="margin:0 0 8px 0">Summary</h4>
         <div class="kpi"><h3>Passed</h3><div class="value" id="totalPassed">0</div></div>
         <div class="kpi"><h3>Failed</h3><div class="value" id="totalFailed">0</div></div>
         <div class="kpi"><h3>Skipped</h3><div class="value" id="totalSkipped">0</div></div>
+
         <div style="margin-top:10px;">
           <div class="small">Filter by category or status to update the table and summary.</div>
+        </div>
+
+        <!-- Inline Summary Modal -->
+        <div id="summaryModal" class="summary-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h4 id="modalTitle" style="margin:0;">Test Summary</h4>
+            <span id="closeModal" style="cursor:pointer; font-size:18px;">✖</span>
+          </div>
+          <div id="summaryDetails" style="margin-top:10px; font-size:0.9rem; color:#333;"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Performance -->
-  <div id="PerformanceMetrics" class="tabcontent">
-    <h3>⚡ Performance Metrics</h3>
-    <div class="grid" style="margin-top:12px;">
-      <div class="card">
-        <h4 style="margin:0">Response Time Distribution</h4>
-        <canvas id="responseTimeChart" height="160"></canvas>
-        <div class="sub">Avg/min/max and 95th percentile by endpoint (simulated).</div>
-      </div>
 
-      <div class="card">
-        <h4 style="margin:0">Status Code Breakdown</h4>
-        <canvas id="statusCodeChart" height="160"></canvas>
-        <div class="sub">Distribution of 2xx / 4xx / 5xx responses from test runs.</div>
-      </div>
+  <!-- === Section 2: Endpoint-wise Performance Comparison === -->
+  <div id="endpointPerfSection" style="display:none; margin-top:14px;">
+    <div class="card">
+      <h4 style="margin:0">Endpoint-wise Performance Comparison</h4>
+      <canvas id="endpointPerfChart" height="160"></canvas>
+      <div class="sub">Average execution time per endpoint, if timing data exists.</div>
+    </div>
+  </div>
 
+  <!-- === Section 3: Method Type pass rate === -->
+  <div id="methodPassRateSection" style="display:none; margin-top:14px;">
+    <div class="grid">
+      <div class="card" style="grid-column: span 2;">
+        <h4 style="margin:0">Method Type pass rate (GET/POST/PUT/DELETE)</h4>
+        <canvas id="methodPassChart" height="120"></canvas>
+      </div>
       <div class="card">
-        <h4 style="margin:0">Slowest Endpoints</h4>
-        <canvas id="slowEndpointsChart" height="160"></canvas>
-        <div class="sub">Endpoints with the highest average response time.</div>
+        <h4 style="margin:0">Counts</h4>
+        <div id="methodCountsList" style="margin-top:10px;"></div>
       </div>
     </div>
   </div>
 
-  <!-- Error Insights -->
-  <div id="ErrorInsights" class="tabcontent">
-    <h3>❌ Error & Failure Insights</h3>
-    <div class="grid" style="margin-top:12px;">
-      <div class="card">
-        <h4 style="margin:0">Common Failure Reasons</h4>
-        <canvas id="errorTypeChart" height="160"></canvas>
-        <div class="sub">Top root-cause categories derived from failure messages.</div>
-      </div>
-      <div class="card">
-        <h4 style="margin:0">Top Failed Endpoints</h4>
-        <canvas id="failedEndpointsChart" height="160"></canvas>
-        <div class="sub">Ranked by failure frequency or severity.</div>
-      </div>
-      <div class="card">
-        <h4 style="margin:0">Failure Trend</h4>
-        <canvas id="trendChart" height="160"></canvas>
-        <div class="sub">Pass / Fail rate across recent builds.</div>
-      </div>
+  <!-- === Section 4: Assertions (Passed VS Failed) === -->
+  <div id="assertionsSection" style="display:none; margin-top:14px;">
+    <div class="card">
+      <h4 style="margin:0">Assertions (Passed VS Failed)</h4>
+      <canvas id="assertionsChart" height="120"></canvas>
+      <div class="sub">Counts derived from test `failureMessages` presence (no explicit assertion objects required).</div>
     </div>
   </div>
 
-  <!-- LLM Evaluation -->
-<div id="LLMEval" class="tabcontent">
-  <h3>🤖 LLM Evaluation & Model Comparison</h3>
-
-  <div class="card" style="margin-bottom:20px;">
-    <h4 style="margin:0">Model Comparison</h4>
-    <canvas id="modelCompareChart" height="200"></canvas>
-    <div class="sub">Compare accuracy and performance scores across models. Use this to pick a primary generator for API tests.</div>
-  </div>
-
-  <div style="display:flex; gap:18px; align-items:flex-start; margin-top:10px;">
-    <div class="card" style="flex:1;">
-      <h4 style="margin:0">Model Radar</h4>
-      <div style="display:flex; gap:12px; align-items:center; margin-top:10px;">
-        <label style="font-weight:600">Model</label>
-        <select id="llmModelSelect"></select>
-        <label style="display:flex; align-items:center; gap:8px; margin-left:8px;">
-          <input type="checkbox" id="llmViewToggle"> Combined View
-        </label>
-      </div>
-      <canvas id="llmRadarChart" height="280" style="margin-top:10px;"></canvas>
-    </div>
-    <div class="card" style="width:360px;">
-      <h4 style="margin:0">Model Metrics</h4>
-      <div id="llmMetricList" style="margin-top:12px;"></div>
-      <div class="sub">Helpfulness • Alignment • Safety • Factual Accuracy • Robustness • Completeness</div>
+  <!-- === Section 5: Top Failed Endpoints === -->
+  <div id="topFailedSection" style="display:none; margin-top:14px;">
+    <div class="card">
+      <h4 style="margin:0">Top Failed Endpoints (By Frequency)</h4>
+      <canvas id="topFailedChart" height="160"></canvas>
+      <div class="sub">Ranked by failure count. If severity is available in test objects, it will be considered.</div>
     </div>
   </div>
+
 </div>
 
+
+ <!-- PERFORMANCE METRICS -->
+<div id="PerformanceMetrics" class="tabcontent">
+  <h3>Performance Metrics</h3>
+
+  <div class="tabs" style="margin-top:10px;">
+    <button class="tablink sub active" onclick="openSubTab('PerfMain', this)">Main Metrics</button>
+    <button class="tablink sub" onclick="openSubTab('ErrorInsightsSub', this)">Error & Failure Insights</button>
+  </div>
+
+  <!-- MAIN METRICS -->
+  <div id="PerfMain" class="tabcontent sub active">
+    <div class="card">
+      <h4>Status Code Breakdown</h4>
+      <canvas id="statusCodeChart" height="150"></canvas>
+    </div>
+    <div class="card" style="margin-top:20px;">
+      <h4>Response Time Distribution (Box & Whisker)</h4>
+      <canvas id="responseTimeChart" height="150"></canvas>
+    </div>
+  </div>
+
+  <!-- ERROR INSIGHTS -->
+  <div id="ErrorInsightsSub" class="tabcontent sub">
+    <div class="grid" style="margin-top:12px;">
+      <div class="card">
+        <h4>Common Failure Reasons</h4>
+        <canvas id="errorTypeChart" height="150"></canvas>
+      </div>
+      <div class="card">
+        <h4>Error Status Code Distribution</h4>
+        <canvas id="errorStatusChart" height="150"></canvas>
+      </div>
+    </div>
+    <div id="errorDetails" style="margin-top:20px;"></div>
+  </div>
+</div>
 
   <script src="./dashboard.js"></script>
   <script>
@@ -306,6 +371,12 @@
       el.classList.add('active');
       // smooth scroll small UI nudge
       window.scrollTo({top:0, behavior:'smooth'});
+    }
+    function openSubTab(name, el){
+      document.querySelectorAll('.tabcontent.sub').forEach(t => t.classList.remove('active'));
+      document.getElementById(name).classList.add('active');
+      document.querySelectorAll('.tablink.sub').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
     }
   </script>
 </body>
