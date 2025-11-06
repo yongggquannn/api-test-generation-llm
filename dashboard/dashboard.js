@@ -21,16 +21,12 @@ async function loadDashboard() {
 }
 
 
-
-
 // parse endpoints helper function
 function parseMethodEndpoint(title) {
   const m = title.match(/\b(GET|POST|PUT|DELETE)\b\s+([^\s(]+)\b/i);
   if (!m) return null;
   return { method: m[1].toUpperCase(), endpoint: m[2] };
 }
-
-
 
 
 // API analysis helper function
@@ -88,9 +84,6 @@ function analyzeAPITests(report) {
 
   return { endpointsMap, methodsMap, collectedDurations };
 }
-
-
-
 
 
 
@@ -218,7 +211,6 @@ function renderDashboard(report) {
   }
 
 }
-
 
 // -------------------------
 // --- Overview Chart ---
@@ -568,10 +560,9 @@ function buildTopFailedEndpoints(endpointsMap) {
 function renderPerformanceMetrics(report) {
   const detailsDiv = document.getElementById("errorDetails");
 
-  // Always focus on report.categories if present
   const categories = report.categories || report;
 
-  // --- Status Code Breakdown ---
+  // --- Count ofStatus Code Breakdown ---
   const statusCounts = { "2xx": 0, "4xx": 0, "5xx": 0 };
 
   Object.values(categories).forEach(subcats => {
@@ -599,7 +590,7 @@ function renderPerformanceMetrics(report) {
         datasets: [{
           label: "Responses",
           data: Object.values(statusCounts),
-          backgroundColor: ["#16a34a", "#f59e0b", "#ef4444"],
+          backgroundColor: ["#22c55e", "#eab308", "#dc2626"], 
           borderRadius: 6
         }]
       },
@@ -716,7 +707,7 @@ function renderPerformanceMetrics(report) {
         labels: Object.keys(errorCodes),
         datasets: [{
           data: Object.values(errorCodes),
-          backgroundColor: ["#ef4444","#f59e0b","#3b82f6","#22c55e","#a855f7","#64748b"]
+          backgroundColor: ["#ef4444","#f59e0b","#3b82f6","#64748b","#a855f7","#ec4899"]
         }]
       },
       options: {
@@ -764,7 +755,7 @@ function renderLLMEvaluationChart(modelData = null) {
   // Define color palette
   const colors = ["#16a34a", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6", "#10b981"];
 
-  // ✅ Default placeholder dataset (renders when no data yet)
+  // Default placeholder dataset (renders when no data yet)
   let datasets = [
     {
       label: "Awaiting Model Evaluation",
@@ -776,7 +767,7 @@ function renderLLMEvaluationChart(modelData = null) {
     }
   ];
 
-  // ✅ If real model data exists, build datasets dynamically
+  // If real model data exists, build datasets dynamically
   if (modelData && Object.keys(modelData).length > 0) {
     datasets = Object.entries(modelData).map(([modelName, scores], idx) => ({
       label: modelName,
@@ -849,8 +840,6 @@ function renderLLMScoreSummary(modelScores = null) {
     tbody.insertAdjacentHTML("beforeend", row);
   });
 }
-
-
 
 
 async function fetchLLMEvaluation() {

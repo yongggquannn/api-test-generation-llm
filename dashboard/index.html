@@ -251,7 +251,7 @@
               <th>Subcategory</th>
               <th>Test Case</th>
               <th>Status</th>
-              <th>View Summary</th>
+              <th>View Test Case</th>
             </tr>
           </thead>
           <tbody id="testTable"></tbody>
@@ -326,7 +326,7 @@
 </div>
 
 
- <!-- PERFORMANCE METRICS -->
+<!-- PERFORMANCE METRICS -->
 <div id="PerformanceMetrics" class="tabcontent">
   <h3>Performance Metrics</h3>
 
@@ -337,13 +337,18 @@
 
   <!-- MAIN METRICS -->
   <div id="PerfMain" class="tabcontent sub active">
-    <div class="card">
-      <h4>Status Code Breakdown</h4>
-      <canvas id="statusCodeChart" height="150"></canvas>
-    </div>
-    <div class="card" style="margin-top:20px;">
-      <h4>Response Time Distribution (Box & Whisker)</h4>
-      <canvas id="responseTimeChart" height="150"></canvas>
+    <div class="grid" style="margin-top:12px;">
+      <div class="card">
+        <h4>Status Code Breakdown</h4>
+        <canvas id="statusCodeChart" height="160"></canvas>
+        <div class="sub">Distribution of 2xx / 4xx / 5xx responses from test runs.</div>
+      </div>
+
+      <div class="card">
+        <h4>Response Time Distribution</h4>
+        <canvas id="responseTimeChart" height="160"></canvas>
+        <div class="sub">Avg / min / max and 95th percentile by endpoint (simulated).</div>
+      </div>
     </div>
   </div>
 
@@ -444,6 +449,3 @@
   </script>
 </body>
 </html>
-
-
-
