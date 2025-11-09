@@ -5,6 +5,32 @@ let endpointPerfChart = null;
 let methodPassChart = null;
 let assertionsChart = null;
 let topFailedChart = null;
+// === Enable Data Labels globally for all bar charts ===
+Chart.register(ChartDataLabels);
+
+Chart.defaults.set('plugins.datalabels', {
+  color: ctx => {
+    const color = ctx.dataset.backgroundColor;
+    return color && color[ctx.dataIndex] === '#ef4444' ? '#ffffff' : '#1e293b';
+  },
+  anchor: 'end',
+  align: ctx => {
+    // ✅ safely handle charts that don't have a 'y' scale
+    const yScale = ctx.chart.scales?.y;
+    if (!yScale || typeof yScale.max === "undefined") return 'end';
+    
+    const value = ctx.dataset.data[ctx.dataIndex];
+    return value > yScale.max * 0.9 ? 'start' : 'end';
+  },
+  offset: 4,
+  font: { weight: '600', size: 11 },
+  formatter: value => (value === 0 ? '' : value)
+});
+
+Chart.defaults.set('layout', { padding: { top: 20 } });
+// === Global defaults for all bar charts ===
+Chart.defaults.elements.bar.borderRadius = 6;
+Chart.defaults.elements.bar.borderSkipped = false; // round both ends
 
 
 //load dashboard
@@ -421,7 +447,14 @@ function showAPISection(key) {
   });
   const sel = sections[key] || sections['apiSummary'];
   const showEl = document.getElementById(sel);
-  if (showEl) showEl.style.display = 'block';
+  if (showEl) {
+    showEl.style.display = 'block';
+    if (key === 'assertions') {
+      // force rebuild once section is visible
+      buildAssertionsChart(testReport.categories);
+    }
+  }
+  
 }
 
 // --- Section 2: endpoint performance chart (uses durations if available, else falls back to pass rate) ---
@@ -532,9 +565,44 @@ function buildAssertionsChart(report) {
       labels: ['Passed Assertions', 'Failed Assertions'],
       datasets: [{ data: [assertionPassed, assertionFailed], backgroundColor: ['#16a34a', '#ef4444'] }]
     },
-    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: {
+        padding: { top: 10, bottom: 10 }
+      },
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: {
+            boxWidth: 14,
+            color: "#1e293b",
+            font: { size: 13, weight: "500" },
+            padding: 18
+          }
+        },
+        datalabels: {
+          color: "#1e293b",
+          font: { weight: "600", size: 11 },
+          align: "end",
+          anchor: "end",
+          offset: 6,
+          formatter: (value, ctx) => {
+            const total = ctx.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+            const pct = total ? ((value / total) * 100).toFixed(1) + "%" : "";
+            return value > 0 ? `${value} (${pct})` : "";
+          }
+        }
+      },
+      cutout: "75%",
+      radius: "85%"
+    }    
+    
   });
 }
+
+console.log("Assertions canvas:", document.getElementById("assertionsChart"));
+
 
 // --- Section 5: Top failed endpoints ---
 function buildTopFailedEndpoints(endpointsMap) {
@@ -709,20 +777,50 @@ function renderPerformanceMetrics(report) {
         labels: Object.keys(errorCodes),
         datasets: [{
           data: Object.values(errorCodes),
-          backgroundColor: ["#ef4444","#f59e0b","#3b82f6","#64748b","#a855f7","#ec4899"]
+          backgroundColor: [
+            "#ef4444", // 400
+            "#f59e0b", // 401
+            "#3b82f6", // 403
+            "#64748b", // 404
+            "#a855f7", // 422
+            "#ec4899"  // 500
+          ]
         }]
       },
       options: {
-        plugins: { legend: { position: "top" } },
+        plugins: {
+          legend: { position: "top" },
+          datalabels: {
+            // 🔸 Reset anchor/align so it works on pie geometry
+            anchor: "center",
+            align: "center",
+            color: ctx => {
+              const darkColors = ["#ef4444", "#64748b", "#a855f7"];
+              return darkColors.includes(ctx.dataset.backgroundColor[ctx.dataIndex])
+                ? "#fff"
+                : "#1e293b";
+            },
+            font: { weight: "600", size: 12 },
+            formatter: (value, ctx) => {
+              if (value === 0) return ""; // skip zero slices
+              const dataArr = ctx.chart.data.datasets[0].data;
+              const total = dataArr.reduce((a, b) => a + b, 0);
+              const percent = ((value / total) * 100).toFixed(1);
+              return `${value} (${percent}%)`; // ✅ raw count + %
+            }
+          }
+        },
         onClick: (e, el) => {
           if (el.length) {
-            const i = el[0].index, key = Object.keys(errorCodes)[i];
+            const i = el[0].index;
+            const key = Object.keys(errorCodes)[i];
             showErrorDetails(`HTTP ${key}`, codeToTests[key]);
           }
         }
       }
     });
-  }
+  }  
+  
 
   function showErrorDetails(title, tests = []) {
     if (!detailsDiv) return;
