@@ -173,12 +173,13 @@ async function runTests(testFile, categorizationFilePath, testNamePattern = unde
       let actualResponseBody = null;
       let failureMessages = null;
       if (result.status === 'failed' && result.failureMessages.length > 0) {
-        failureMessages = result.failureMessages.map(stripAnsi);
-        const failure = failureMessages[0];
-        const matchExpected = failure.match(/Expected:\s*(.*)/);
-        const matchReceived = failure.match(/Received:\s*(.*)/);
-        if (matchExpected) expectedResponseBody = matchExpected[1].trim().replace(/^"|"$/g, "");
-        if (matchReceived) actualResponseBody = matchReceived[1].trim().replace(/^"|"$/g, "");
+        const cleanedMessages = result.failureMessages.map(stripAnsi).join(" ");
+        const matches = cleanedMessages.match(/expected:\s*\d+\s*received:\s*\d+/gi);
+        if (matches && matches.length > 0) {
+          failureMessages = matches.map(m => m.trim());
+        } else {
+          failureMessages = ["expected/received info not found"];
+        }
       }
       if (result.status === 'pending') {
         expectedResponseBody = 'skipped';

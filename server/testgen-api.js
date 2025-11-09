@@ -476,9 +476,20 @@ app.post('/api/run-tests', async (req, res) => {
       categories: categorizedSummary
     };
 
+    // Save report to disk (similar to runner.js)
+    const testFileName = path.basename(testFilePath, path.extname(testFilePath));
+    const outputPath = path.join(projectRoot, `${testFileName}report.json`);
+    const outputDir = path.dirname(outputPath);
+    if (!fs.existsSync(outputDir)) {
+      fs.mkdirSync(outputDir, { recursive: true });
+    }
+    fs.writeFileSync(outputPath, JSON.stringify(report, null, 2));
+    console.log(`Report saved to ${outputPath}`);
+
     res.json({
       success: true,
-      report
+      report,
+      reportPath: `${testFileName}report.json`
     });
 
   } catch (error) {
@@ -601,6 +612,61 @@ app.get('/api/mock-server/status', (req, res) => {
     running: mockServerProcess !== null,
     pid: mockServerProcess ? mockServerProcess.pid : null
   });
+});
+
+// Get test report from file
+app.get('/api/test-report/:reportFileName', (req, res) => {
+  try {
+    const { reportFileName } = req.params;
+    const projectRoot = path.join(__dirname, '..');
+    const reportPath = path.join(projectRoot, reportFileName);
+
+    if (!fs.existsSync(reportPath)) {
+      return res.status(404).json({
+        error: 'Test report not found',
+        message: `Report file ${reportFileName} does not exist`
+      });
+    }
+
+    const reportData = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+    res.json({
+      success: true,
+      report: reportData
+    });
+  } catch (error) {
+    console.error('Error reading test report:', error);
+    res.status(500).json({
+      error: 'Failed to read test report',
+      message: error.message
+    });
+  }
+});
+
+// List available test reports
+app.get('/api/test-reports', (req, res) => {
+  try {
+    const projectRoot = path.join(__dirname, '..');
+    const files = fs.readdirSync(projectRoot);
+    const reportFiles = files
+      .filter(file => file.endsWith('report.json'))
+      .map(file => ({
+        fileName: file,
+        path: file,
+        lastModified: fs.statSync(path.join(projectRoot, file)).mtime
+      }))
+      .sort((a, b) => b.lastModified - a.lastModified);
+
+    res.json({
+      success: true,
+      reports: reportFiles
+    });
+  } catch (error) {
+    console.error('Error listing test reports:', error);
+    res.status(500).json({
+      error: 'Failed to list test reports',
+      message: error.message
+    });
+  }
 });
 
 // Start server
