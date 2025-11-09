@@ -710,8 +710,15 @@ export class TestRunnerStepComponent implements OnInit {
       categorization: this.categorization(),
       testNamePattern
     }).subscribe({
-      next: (report) => {
+      next: (response) => {
+        const report = response.report;
+        const reportPath = response.reportPath || null;
+        
         this.testReport.set(report);
+        
+        // Save report to wizard state for dashboard
+        this.wizardState.setTestReport(report, reportPath);
+        
         this.isRunning.set(false);
       },
       error: (err) => {

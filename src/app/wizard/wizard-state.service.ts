@@ -45,6 +45,10 @@ export class WizardStateService {
   private selectedTestCases = signal<TestCase[]>([]);
   public getSelectedTestCases = this.selectedTestCases.asReadonly();
 
+  // Test report state
+  testReport = signal<any | null>(null);
+  testReportPath = signal<string | null>(null);
+
   private readonly STORAGE_KEY = 'wizard-state';
 
   constructor() {
@@ -64,6 +68,7 @@ export class WizardStateService {
         testFilePath: this.testFilePath(),
         generatedTestCases: this.generatedTestCases(),
         selectedTestCases: this.selectedTestCases(),
+        testReportPath: this.testReportPath(),
       };
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
     });
@@ -166,10 +171,29 @@ export class WizardStateService {
         if (state.selectedTestCases) {
           this.selectedTestCases.set(state.selectedTestCases);
         }
+        if (state.testReportPath) {
+          this.testReportPath.set(state.testReportPath);
+        }
       }
     } catch (error) {
       console.warn('Failed to restore wizard state from localStorage:', error);
     }
+  }
+
+  // Methods to manage test reports
+  setTestReport(report: any, reportPath: string | null = null) {
+    this.testReport.set(report);
+    if (reportPath) {
+      this.testReportPath.set(reportPath);
+    }
+  }
+
+  getTestReport() {
+    return this.testReport();
+  }
+
+  getTestReportPath() {
+    return this.testReportPath();
   }
 
   // Clear all state (useful for restart)
@@ -185,6 +209,8 @@ export class WizardStateService {
     this.isGenerating.set(false);
     this.generatedTestCases.set([]);
     this.selectedTestCases.set([]);
+    this.testReport.set(null);
+    this.testReportPath.set(null);
     localStorage.removeItem(this.STORAGE_KEY);
   }
 }

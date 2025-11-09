@@ -59,6 +59,7 @@ export interface TestReport {
 export interface RunTestsResponse {
   success: boolean;
   report: TestReport;
+  reportPath?: string;
 }
 
 export interface MockServerStartRequest {
@@ -97,9 +98,8 @@ export class TestExecutionService {
   /**
    * Run Jest tests with optional categorization and pattern matching
    */
-  runTests(request: RunTestsRequest): Observable<TestReport> {
+  runTests(request: RunTestsRequest): Observable<RunTestsResponse> {
     return this.http.post<RunTestsResponse>(`${this.apiUrl}/run-tests`, request).pipe(
-      map(response => response.report),
       catchError(this.handleError)
     );
   }
@@ -127,6 +127,26 @@ export class TestExecutionService {
    */
   getMockServerStatus(): Observable<MockServerStatusResponse> {
     return this.http.get<MockServerStatusResponse>(`${this.apiUrl}/mock-server/status`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  /**
+   * Get test report from file
+   */
+  getTestReport(reportFileName: string): Observable<TestReport> {
+    return this.http.get<{ success: boolean; report: TestReport }>(`${this.apiUrl}/test-report/${reportFileName}`).pipe(
+      map(response => response.report),
+      catchError(this.handleError)
+    );
+  }
+
+  /**
+   * List available test reports
+   */
+  listTestReports(): Observable<Array<{ fileName: string; path: string; lastModified: Date }>> {
+    return this.http.get<{ success: boolean; reports: Array<{ fileName: string; path: string; lastModified: string }> }>(`${this.apiUrl}/test-reports`).pipe(
+      map(response => response.reports.map(r => ({ ...r, lastModified: new Date(r.lastModified) }))),
       catchError(this.handleError)
     );
   }

@@ -1,91 +1,986 @@
-import { Component } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  signal,
+  effect,
+  ViewChild,
+  ElementRef,
+  AfterViewInit,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { WizardStateService } from '../wizard-state.service';
+import {
+  TestExecutionService,
+  TestReport,
+} from '../../services/test-execution.service';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Chart, registerables } from 'chart.js';
+import ChartDataLabels from 'chartjs-plugin-datalabels';
 
-/**
- * TODO: Dashboard Step Component
- *
- * This component will serve as the final dashboard view showing:
- * - Test execution results and metrics
- * - Code coverage reports
- * - Test success/failure statistics
- * - Integration with CI/CD pipeline status
- *
- * Future integration tasks:
- * - Connect to test runner service
- * - Display real-time test execution progress
- * - Show detailed error logs for failed tests
- * - Export test reports in various formats
- */
+// Register Chart.js components and plugins
+Chart.register(...registerables);
+Chart.register(ChartDataLabels);
+
+// Set global Chart.js defaults to match the HTML dashboard
+// Note: These defaults are for bar charts. Pie/doughnut charts will override these settings.
+Chart.defaults.set('plugins.datalabels', {
+  display: true,
+  color: (ctx: any) => {
+    const color = ctx.dataset.backgroundColor;
+    // Handle both array and single color cases
+    if (Array.isArray(color)) {
+      return color[ctx.dataIndex] === '#ef4444' ||
+        color[ctx.dataIndex] === '#dc2626'
+        ? '#ffffff'
+        : '#1e293b';
+    }
+    return color === '#ef4444' || color === '#dc2626' ? '#ffffff' : '#1e293b';
+  },
+  anchor: 'end',
+  align: (ctx: any) => {
+    // Only apply this logic for charts with y-axis (bar charts)
+    const yScale = ctx.chart.scales?.y;
+    if (!yScale || typeof yScale.max === 'undefined') return 'end';
+    const value = ctx.dataset.data[ctx.dataIndex];
+    return value > yScale.max * 0.9 ? 'start' : 'end';
+  },
+  offset: 4,
+  font: { weight: '600', size: 11 },
+  formatter: (value: any) => {
+    // Default formatter for bar charts - just show the value
+    return value === 0 || value === null ? '' : value;
+  },
+});
+
+Chart.defaults.set('layout', { padding: { top: 20 } });
+Chart.defaults.elements.bar.borderRadius = 6;
+Chart.defaults.elements.bar.borderSkipped = false;
+
 @Component({
   standalone: true,
   selector: 'app-dashboard-step',
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   template: `
     <div class="dashboard-container">
-      <h2>Dashboard</h2>
-      <div class="placeholder">
-        <p>Dashboard view - To be implemented</p>
-        <p class="hint">This will show test execution results, metrics, and reports.</p>
+      <h1>API Test Analytics Dashboard</h1>
+      <p class="lead">
+        End-to-end visibility into API quality, test coverage, and performance
+        efficiency.
+      </p>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button
+          class="tablink"
+          [class.active]="activeTab === 'Overview'"
+          (click)="openTab('Overview')"
+        >
+          Overview
+        </button>
+        <button
+          class="tablink"
+          [class.active]="activeTab === 'APIAnalysis'"
+          (click)="openTab('APIAnalysis')"
+        >
+          API Analysis
+        </button>
+        <button
+          class="tablink"
+          [class.active]="activeTab === 'PerformanceMetrics'"
+          (click)="openTab('PerformanceMetrics')"
+        >
+          Performance Metrics
+        </button>
+        <button
+          class="tablink"
+          [class.active]="activeTab === 'LLMEvaluation'"
+          (click)="openTab('LLMEvaluation')"
+        >
+          LLM Model Evaluation
+        </button>
       </div>
-      <div class="action-footer">
-        <button class="secondary-button" (click)="goBack()">← Back to Test Runner</button>
+
+      <!-- Loading State -->
+      @if (isLoading()) {
+      <div class="loading-container">
+        <div class="spinner"></div>
+        <p>Loading test report...</p>
+      </div>
+      }
+
+      <!-- Error State -->
+      @if (error() && !isLoading()) {
+      <div class="error-banner">
+        <strong>Error:</strong> {{ error() }}
+        <button (click)="loadReport()" class="retry-button">Retry</button>
+      </div>
+      }
+
+      <!-- Overview Tab -->
+      @if (activeTab === 'Overview' && testReport() && !isLoading()) {
+      <div class="tabcontent active">
+        <div class="top-row">
+          <div class="card overview-card-large">
+            <div class="overview-header">
+              <div>
+                <h3>Overall Test Success</h3>
+                <div class="overview-stats">
+                  <div class="accuracy-value">{{ accuracy() }}%</div>
+                  <div class="stats-detail">
+                    <div class="small">
+                      Pass: <strong>{{ totalPassed() }}</strong> • Fail:
+                      <strong>{{ totalFailed() }}</strong> • Skip:
+                      <strong>{{ totalSkipped() }}</strong>
+                    </div>
+                    <div class="small">
+                      Total tests: <strong>{{ totalTests() }}</strong>
+                    </div>
+                  </div>
+                </div>
+                <div class="sub">
+                  A quick snapshot of the tests generated by LLMs and executed
+                  against your API surface.
+                </div>
+              </div>
+              <div class="perf-score">
+                <div class="small">Performance Score</div>
+                <div class="perf-value">{{ performanceScore() }}%</div>
+                <div class="sub">
+                  Weighted metric combining pass rate and stability.
+                </div>
+              </div>
+            </div>
+
+            <div class="overview-cards">
+              <div class="overview-card-mini">
+                <div>
+                  <strong>{{ totalAPIs() }}</strong>
+                  <div class="small">APIs Tested</div>
+                </div>
+                <div class="small">
+                  How many distinct endpoints were covered by generated tests.
+                </div>
+              </div>
+              <div class="overview-card-mini">
+                <div>
+                  <strong>{{ avgExecTime() }}</strong>
+                  <div class="small">Avg Exec Time</div>
+                </div>
+                <div class="small">
+                  Average response-time estimate derived from last run.
+                </div>
+              </div>
+              <div class="overview-card-mini">
+                <div>
+                  <strong>{{ totalTests() }}</strong>
+                  <div class="small">Coverage (test count)</div>
+                </div>
+                <div class="small">
+                  Quick trend of test count over recent builds.
+                </div>
+              </div>
+              <div class="overview-card-mini">
+                <div>
+                  <strong>{{ totalExecTime() }}</strong>
+                  <div class="small">Total exec time</div>
+                </div>
+                <div class="small">
+                  Sum of execution times for tests in the last run.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 14px;">
+          <h3 style="margin: 0 0 8px 0">Pass / Fail by Category</h3>
+          <canvas #overviewChart height="140"></canvas>
+          <div class="legend" style="margin-top: 10px;">
+            <div><span class="dot" style="background: green"></span>Passed</div>
+            <div><span class="dot" style="background: red"></span>Failed</div>
+            <div>
+              <span class="dot" style="background: orange"></span>Skipped
+            </div>
+          </div>
+          <div class="sub">
+            High-level distribution of outcomes across your test categories.
+          </div>
+        </div>
+      </div>
+      }
+
+      <!-- API Analysis Tab -->
+      @if (activeTab === 'APIAnalysis' && testReport() && !isLoading()) {
+      <div class="tabcontent active">
+        <div
+          style="display: flex; justify-content: space-between; align-items: center;"
+        >
+          <h3 style="margin: 0">API-wise Test Result Summary</h3>
+          <div style="display: flex; gap: 12px; align-items: center;">
+            <label style="font-weight: 600">Section</label>
+            <select
+              [(ngModel)]="selectedAPISection"
+              (change)="onAPISectionChange()"
+            >
+              <option value="apiSummary">API-wise Test Result Summary</option>
+              <option value="endpointPerf">
+                Endpoint-wise Performance Comparison
+              </option>
+              <option value="methodPassRate">Method Type pass rate</option>
+              <option value="assertions">Assertions (Passed VS Failed)</option>
+              <option value="topFailed">
+                Top Failed Endpoints (By Frequency Or Severity)
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <!-- API Summary Section -->
+        @if (selectedAPISection === 'apiSummary') {
+        <div style="margin-top: 14px;">
+          <div
+            style="display: flex; justify-content: space-between; align-items: center;"
+          >
+            <h4 style="margin: 0">Test Case Metrics</h4>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <label>Category</label>
+              <select [(ngModel)]="selectedCategory" (change)="applyFilters()">
+                <option value="All">All</option>
+                @for (cat of categories(); track cat) {
+                <option [value]="cat">{{ cat }}</option>
+                }
+              </select>
+              <label>Status</label>
+              <select [(ngModel)]="selectedStatus" (change)="applyFilters()">
+                <option value="All">All</option>
+                <option value="passed">Passed</option>
+                <option value="failed">Failed</option>
+                <option value="skipped">Skipped</option>
+              </select>
+              <button class="primary" (click)="resetFilters()">Reset</button>
+            </div>
+          </div>
+
+          <div class="grid" style="margin-top: 14px;">
+            <div class="card" style="grid-column: span 2;">
+              <div
+                style="display: flex; justify-content: space-between; align-items: center;"
+              >
+                <h4 style="margin: 0">Detailed Test Cases</h4>
+                <div class="small">
+                  Showing <span>{{ filteredTestsCount() }}</span> results
+                </div>
+              </div>
+              <div class="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Category</th>
+                      <th>Subcategory</th>
+                      <th>Test Case</th>
+                      <th>Status</th>
+                      <th>View Test Case</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (test of filteredTests(); track test.title) {
+                    <tr>
+                      <td>{{ test.category }}</td>
+                      <td>{{ test.subcategory }}</td>
+                      <td>{{ test.title }}</td>
+                      <td [style.color]="getStatusColor(test.status)">
+                        {{ test.status }}
+                      </td>
+                      <td>
+                        <button
+                          class="view-btn"
+                          (click)="viewTestDetails(test)"
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <h4 style="margin: 0 0 8px 0">Summary</h4>
+              <div class="kpi">
+                <h3>Passed</h3>
+                <div class="value">{{ filteredPassed() }}</div>
+              </div>
+              <div class="kpi">
+                <h3>Failed</h3>
+                <div class="value">{{ filteredFailed() }}</div>
+              </div>
+              <div class="kpi">
+                <h3>Skipped</h3>
+                <div class="value">{{ filteredSkipped() }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        }
+
+        <!-- Endpoint Performance Section -->
+        @if (selectedAPISection === 'endpointPerf') {
+        <div class="card" style="margin-top: 14px;">
+          <h4 style="margin: 0">Endpoint-wise Performance Comparison</h4>
+          <canvas #endpointPerfChart height="160"></canvas>
+          <div class="sub">
+            Average execution time per endpoint, if timing data exists.
+          </div>
+        </div>
+        }
+
+        <!-- Method Pass Rate Section -->
+        @if (selectedAPISection === 'methodPassRate') {
+        <div class="grid" style="margin-top: 14px;">
+          <div class="card" style="grid-column: span 2;">
+            <h4 style="margin: 0">
+              Method Type pass rate (GET/POST/PUT/DELETE)
+            </h4>
+            <canvas #methodPassChart height="120"></canvas>
+          </div>
+          <div class="card">
+            <h4 style="margin: 0">Counts</h4>
+            <div style="margin-top: 10px;">
+              @for (method of methodCounts(); track method.method) {
+              <div style="margin-bottom: 8px;">
+                <strong>{{ method.method }}</strong> — Pass:
+                {{ method.passed }} • Fail: {{ method.failed }} • Pass rate:
+                {{ method.passRate }}%
+              </div>
+              }
+            </div>
+          </div>
+        </div>
+        }
+
+        <!-- Assertions Section -->
+        @if (selectedAPISection === 'assertions') {
+        <div class="card assertions-card" style="margin-top: 14px;">
+          <h4 style="margin: 0 0 12px 0;">Assertions (Passed vs Failed)</h4>
+          <div class="assertions-chart-wrapper">
+            <canvas #assertionsChart></canvas>
+          </div>
+          <p class="sub" style="margin-top: 12px;">
+            Counts derived from <code>failureMessages</code> presence (no
+            explicit assertion objects required).
+          </p>
+        </div>
+        }
+
+        <!-- Top Failed Endpoints Section -->
+        @if (selectedAPISection === 'topFailed') {
+        <div class="card" style="margin-top: 14px;">
+          <h4 style="margin: 0">Top Failed Endpoints (By Frequency)</h4>
+          <canvas #topFailedChart height="160"></canvas>
+          <div class="sub">Ranked by failure count.</div>
+        </div>
+        }
+      </div>
+      }
+
+      <!-- Performance Metrics Tab -->
+      @if (activeTab === 'PerformanceMetrics' && testReport() && !isLoading()) {
+      <div class="tabcontent active">
+        <div class="tabs" style="margin-top: 10px;">
+          <button
+            class="tablink sub"
+            [class.active]="activePerfTab === 'PerfMain'"
+            (click)="openPerfTab('PerfMain')"
+          >
+            Main Metrics
+          </button>
+          <button
+            class="tablink sub"
+            [class.active]="activePerfTab === 'ErrorInsightsSub'"
+            (click)="openPerfTab('ErrorInsightsSub')"
+          >
+            Error & Failure Insights
+          </button>
+        </div>
+
+        <!-- Main Metrics -->
+        @if (activePerfTab === 'PerfMain') {
+        <div class="grid" style="margin-top: 12px;">
+          <div class="card">
+            <h4>Status Code Breakdown</h4>
+            <canvas #statusCodeChart height="160"></canvas>
+            <div class="sub">
+              Distribution of 2xx / 4xx / 5xx responses from test runs.
+            </div>
+          </div>
+          <div class="card">
+            <h4>Response Time Distribution</h4>
+            <canvas #responseTimeChart height="160"></canvas>
+            <div class="sub">
+              Avg / min / max and 95th percentile by endpoint.
+            </div>
+          </div>
+        </div>
+        }
+
+        <!-- Error Insights -->
+        @if (activePerfTab === 'ErrorInsightsSub') {
+        <div class="grid" style="margin-top: 12px;">
+          <div class="card">
+            <h4>Common Failure Reasons</h4>
+            <canvas #errorTypeChart height="150"></canvas>
+          </div>
+          <div class="card">
+            <h4>Error Status Code Distribution</h4>
+            <canvas #errorStatusChart height="150"></canvas>
+          </div>
+        </div>
+        <div id="errorDetails" style="margin-top: 20px;"></div>
+        }
+      </div>
+      }
+
+      <!-- LLM Evaluation Tab -->
+      @if (activeTab === 'LLMEvaluation' && testReport() && !isLoading()) {
+      <div class="tabcontent active">
+        <div
+          style="display: flex; justify-content: space-between; align-items: center;"
+        >
+          <h3 style="margin: 0;">LLM Model Evaluation</h3>
+          <div class="small">
+            Comparing LLM-generated API test suites on coverage, performance,
+            and maintainability.
+          </div>
+        </div>
+
+        <div class="grid" style="margin-top: 14px;">
+          <div class="card" style="grid-column: span 2;">
+            <h4 style="margin-bottom: 8px;">Model Comparison Radar Chart</h4>
+            <canvas #llmRadarChart></canvas>
+          </div>
+          <div class="card">
+            <h4 style="margin-bottom: 8px;">Weighted Score Summary</h4>
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Technical (1–5)</th>
+                  <th>Practical (6–10)</th>
+                  <th>Total (/100)</th>
+                </tr>
+              </thead>
+              <tbody id="llmSummaryBody">
+                <tr>
+                  <td colspan="4" style="text-align: center; color: #6b7280;">
+                    Awaiting LLM output...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Evaluation Explanation Section -->
+        <div class="card" style="margin-top: 20px;">
+          <h4 style="margin-bottom: 8px;">Evaluation Framework & Metrics</h4>
+          <p>
+            Each LLM-generated test suite was evaluated using ten weighted
+            metrics that measure both
+            <strong>technical test quality</strong> and
+            <strong>practical maintainability</strong>. The metrics and their
+            justifications are summarized below.
+          </p>
+          <table style="font-size: 0.9rem;">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Metric</th>
+                <th>Weight</th>
+                <th>Justification</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td>Coverage Depth & Scenario Diversity</td>
+                <td>20%</td>
+                <td>
+                  Measures how thoroughly endpoints, CRUD, and edge cases are
+                  tested.
+                </td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td>Schema Validation & Assertion Robustness</td>
+                <td>15%</td>
+                <td>
+                  Assesses accuracy of response validation against schemas and
+                  assertions.
+                </td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td>Error Handling & Negative Testing</td>
+                <td>15%</td>
+                <td>
+                  Evaluates handling of invalid data, missing params, and
+                  unauthorized access.
+                </td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td>Performance & Response Metrics</td>
+                <td>10%</td>
+                <td>Examines timing, rate limits, and latency validation.</td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td>Security Edge Cases</td>
+                <td>10%</td>
+                <td>
+                  Checks inclusion of auth, injection, and data protection
+                  tests.
+                </td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td>Modularity & Maintainability</td>
+                <td>10%</td>
+                <td>Tests are structured with reusable, scalable design.</td>
+              </tr>
+              <tr>
+                <td>7</td>
+                <td>Readability & Clarity</td>
+                <td>5%</td>
+                <td>Assesses naming, comments, and overall code clarity.</td>
+              </tr>
+              <tr>
+                <td>8</td>
+                <td>Execution Speed / Efficiency</td>
+                <td>5%</td>
+                <td>Faster tests improve feedback loops in CI/CD.</td>
+              </tr>
+              <tr>
+                <td>9</td>
+                <td>Framework Compatibility</td>
+                <td>5%</td>
+                <td>
+                  Ensures tests run seamlessly in Jest or CI environments.
+                </td>
+              </tr>
+              <tr>
+                <td>10</td>
+                <td>Ease of Extension / Automation Integration</td>
+                <td>5%</td>
+                <td>
+                  Evaluates how easily new tests or LLM outputs can be
+                  integrated.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="margin-top: 10px;">
+            Metrics 1–5 capture
+            <strong>technical robustness (70%)</strong> while metrics 6–10
+            assess <strong>practical maintainability (30%)</strong>, ensuring a
+            balanced evaluation.
+          </p>
+        </div>
+      </div>
+      }
+
+      <!-- Navigation -->
+      <div class="navigation-footer">
+        <button class="secondary-button" (click)="goBack()">
+          ← Back to Test Runner
+        </button>
       </div>
     </div>
   `,
   styles: [
     `
+      :host {
+        --bg: #f4f7fb;
+        --card: #ffffff;
+        --accent: #34568b;
+        --muted: #6b7280;
+        --success: #16a34a;
+        --danger: #ef4444;
+        --warning: #f59e0b;
+        --glass: rgba(255, 255, 255, 0.6);
+      }
+
       .dashboard-container {
         max-width: 1200px;
         margin: 0 auto;
         padding: 20px;
+        font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto,
+          'Helvetica Neue', Arial;
+        background: linear-gradient(180deg, #f7fafc 0%, #f4f7fb 100%);
+        color: #0f172a;
+        -webkit-font-smoothing: antialiased;
+        min-height: 100vh;
       }
 
-      h2 {
+      h1 {
+        margin: 0 0 8px 0;
+        font-size: 22px;
+        color: #0f172a;
+      }
+
+      .lead {
+        margin: 0 0 16px 0;
+        color: var(--muted);
+      }
+
+      .tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+        align-items: flex-end;
+      }
+
+      .tablink {
+        padding: 10px 16px;
+        cursor: pointer;
+        background: var(--glass);
+        border-radius: 8px 8px 0 0;
+        color: #0f172a;
+        border: 1px solid rgba(20, 30, 60, 0.06);
+        font-weight: 600;
+      }
+
+      .tablink.active {
+        background: linear-gradient(90deg, var(--accent), #2a4f7a);
+        color: white;
+        box-shadow: 0 6px 18px rgba(52, 86, 139, 0.16);
+      }
+
+      .tablink.sub {
+        font-size: 14px;
+        padding: 8px 12px;
+      }
+
+      .tabcontent {
+        display: none;
+        padding: 18px;
+        background: var(--card);
+        border-radius: 0 14px 14px 14px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
         margin-bottom: 20px;
-        color: #1f2937;
       }
 
-      .placeholder {
+      .tabcontent.active {
+        display: block;
+      }
+
+      .tabcontent.sub {
+        background: transparent;
+        box-shadow: none;
+        padding: 0;
+        margin-top: 12px;
+      }
+
+      .tabcontent.sub.active {
+        display: block;
+      }
+
+      .top-row {
+        display: flex;
+        gap: 20px;
+        margin-bottom: 18px;
+        align-items: stretch;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        width: 100%;
+      }
+
+      .card {
+        background: var(--card);
+        border-radius: 12px;
+        padding: 16px;
+        box-shadow: 0 6px 20px rgba(12, 18, 36, 0.04);
+      }
+
+      .overview-card-large {
+        flex: 1;
+      }
+
+      .overview-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 14px;
+      }
+
+      .overview-stats {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin: 12px 0;
+      }
+
+      .accuracy-value {
+        font-size: 30px;
+        font-weight: 800;
+      }
+
+      .stats-detail {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .perf-score {
+        width: 160px;
+        text-align: right;
+      }
+
+      .perf-value {
+        font-size: 20px;
+        font-weight: 700;
+      }
+
+      .overview-cards {
+        display: flex;
+        gap: 14px;
+        margin-top: 14px;
+      }
+
+      .overview-card-mini {
+        background: linear-gradient(180deg, #ffffff, #fbfdff);
+        border-radius: 12px;
+        padding: 14px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        box-shadow: 0 6px 18px rgba(14, 22, 44, 0.04);
+      }
+
+      .overview-card {
+        background: linear-gradient(180deg, #ffffff, #fbfdff);
+        border-radius: 12px;
+        padding: 14px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        box-shadow: 0 6px 18px rgba(14, 22, 44, 0.04);
+      }
+
+      .kpi {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .kpi h3 {
+        margin: 0;
+        font-size: 14px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .kpi .value {
+        font-size: 20px;
+        font-weight: 700;
+        color: #0f172a;
+      }
+
+      .small {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+
+      .sub {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+
+      code {
+        background: #f3f4f6;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 0.9em;
+        font-family: 'Monaco', 'Courier New', monospace;
+      }
+
+      .legend {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-top: 8px;
+      }
+
+      .legend .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        display: inline-block;
+        margin-right: 6px;
+      }
+
+      .table-container {
+        overflow-x: auto;
+        max-height: 600px;
+        overflow-y: auto;
+      }
+
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 12px;
+        font-size: 13px;
+      }
+
+      table thead th {
+        text-align: left;
+        background: #1e293b;
+        color: #f9fafb;
+        padding: 12px 14px;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+        border-bottom: 2px solid #334155;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+      }
+
+      table td {
+        padding: 10px;
+        vertical-align: middle;
+        border-bottom: 1px solid #eef2f7;
+        color: #0f172a;
+      }
+
+      select,
+      button,
+      input[type='text'] {
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid #e6eef8;
+        background: white;
+      }
+
+      button.primary {
+        background: var(--accent);
+        color: white;
+        border: none;
+        padding: 8px 12px;
+        cursor: pointer;
+        border-radius: 8px;
+        font-weight: 600;
+      }
+
+      button.primary:hover {
+        opacity: 0.9;
+      }
+
+      .view-btn {
+        background: transparent;
+        border: 1px solid #e6eef8;
+        color: var(--muted);
+        padding: 4px 8px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        transition: all 0.2s;
+      }
+
+      .view-btn:hover {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+      }
+
+      .assertions-card {
+        text-align: center;
+      }
+
+      .assertions-chart-wrapper {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 20px 0;
+      }
+
+      .assertions-chart-wrapper canvas {
+        max-width: 420px;
+        width: 420px !important;
+        height: 420px !important;
+        margin: 0 auto;
+        display: block;
+      }
+
+      .loading-container {
         text-align: center;
         padding: 60px 20px;
-        background: #f9fafb;
-        border: 2px dashed #d1d5db;
-        border-radius: 12px;
-        color: #6b7280;
+      }
+
+      .spinner {
+        width: 50px;
+        height: 50px;
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid var(--accent);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 20px;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      .error-banner {
+        background-color: #fee;
+        border: 1px solid #fcc;
+        border-radius: 4px;
+        padding: 15px;
         margin-bottom: 20px;
+        color: #c33;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
       }
 
-      .placeholder p {
-        margin: 10px 0;
+      .retry-button {
+        background: var(--accent);
+        color: white;
+        border: none;
+        padding: 6px 12px;
+        border-radius: 4px;
+        cursor: pointer;
       }
 
-      .hint {
-        font-size: 14px;
-        color: #9ca3af;
+      .retry-button:hover {
+        opacity: 0.9;
       }
 
-      .action-footer {
+      .navigation-footer {
         display: flex;
         gap: 12px;
         justify-content: center;
-      }
-
-      .restart-button {
-        padding: 12px 24px;
-        border-radius: 8px;
-        border: 1px solid #e5e7eb;
-        background: #111827;
-        color: #fff;
-        cursor: pointer;
-        font-size: 16px;
-        font-weight: 500;
-        transition: background 0.2s;
-      }
-
-      .restart-button:hover {
-        background: #1f2937;
+        margin-top: 32px;
+        padding-top: 24px;
+        border-top: 1px solid #e5e7eb;
       }
 
       .secondary-button {
@@ -105,30 +1000,1089 @@ import { CommonModule } from '@angular/common';
         border-color: #9ca3af;
       }
 
-      .next-button {
-        padding: 12px 24px;
-        border-radius: 8px;
-        border: 1px solid #10b981;
-        background: #10b981;
-        color: white;
-        cursor: pointer;
-        font-size: 16px;
-        font-weight: 500;
-        transition: background 0.2s;
+      @media (max-width: 1000px) {
+        .grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
       }
 
-      .next-button:hover {
-        background: #059669;
-        border-color: #059669;
+      @media (max-width: 700px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .top-row {
+          flex-direction: column;
+        }
+        .overview-cards {
+          flex-direction: column;
+        }
       }
     `,
   ],
 })
-export class DashboardStepComponent {
+export class DashboardStepComponent
+  implements OnInit, AfterViewInit, OnDestroy
+{
+  @ViewChild('overviewChart') overviewChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('endpointPerfChart')
+  endpointPerfChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('methodPassChart')
+  methodPassChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('assertionsChart')
+  assertionsChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('topFailedChart')
+  topFailedChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('statusCodeChart')
+  statusCodeChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('responseTimeChart')
+  responseTimeChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('errorTypeChart')
+  errorTypeChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('errorStatusChart')
+  errorStatusChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('llmRadarChart') llmRadarChartRef!: ElementRef<HTMLCanvasElement>;
+
+  testReport = signal<TestReport | null>(null);
+  isLoading = signal(false);
+  error = signal<string | null>(null);
+  activeTab = 'Overview';
+  activePerfTab = 'PerfMain';
+  selectedAPISection = 'apiSummary';
+  selectedCategory = 'All';
+  selectedStatus = 'All';
+
+  // Computed values
+  totalTests = signal(0);
+  totalPassed = signal(0);
+  totalFailed = signal(0);
+  totalSkipped = signal(0);
+  accuracy = signal('0.00');
+  performanceScore = signal('0.0');
+  totalAPIs = signal(0);
+  avgExecTime = signal('-- ms');
+  totalExecTime = signal('-- ms');
+  categories = signal<string[]>([]);
+  filteredTests = signal<any[]>([]);
+  filteredTestsCount = signal(0);
+  filteredPassed = signal(0);
+  filteredFailed = signal(0);
+  filteredSkipped = signal(0);
+  methodCounts = signal<
+    Array<{ method: string; passed: number; failed: number; passRate: number }>
+  >([]);
+
+  // Chart instances
+  private charts: Map<string, Chart | null> = new Map();
+
   constructor(
     private state: WizardStateService,
-    private router: Router
+    private router: Router,
+    private testExecutionService: TestExecutionService
   ) {}
+
+  ngOnInit() {
+    this.loadReport();
+  }
+
+  ngAfterViewInit() {
+    // Charts will be initialized when data is loaded
+  }
+
+  ngOnDestroy() {
+    // Destroy all charts
+    this.charts.forEach((chart) => {
+      if (chart) {
+        chart.destroy();
+      }
+    });
+    this.charts.clear();
+  }
+
+  loadReport() {
+    this.isLoading.set(true);
+    this.error.set(null);
+
+    // Try to get report from wizard state first
+    const cachedReport = this.state.getTestReport();
+    const reportPath = this.state.getTestReportPath();
+
+    if (cachedReport) {
+      this.testReport.set(cachedReport);
+      this.processReport(cachedReport);
+      this.isLoading.set(false);
+    } else if (reportPath) {
+      // Load from file
+      this.testExecutionService.getTestReport(reportPath).subscribe({
+        next: (report) => {
+          this.testReport.set(report);
+          this.state.setTestReport(report, reportPath);
+          this.processReport(report);
+          this.isLoading.set(false);
+        },
+        error: (err) => {
+          this.error.set('Failed to load test report: ' + err.message);
+          this.isLoading.set(false);
+        },
+      });
+    } else {
+      // Try to load the most recent report
+      this.testExecutionService.listTestReports().subscribe({
+        next: (reports) => {
+          if (reports.length > 0) {
+            const latestReport = reports[0];
+            this.testExecutionService
+              .getTestReport(latestReport.fileName)
+              .subscribe({
+                next: (report) => {
+                  this.testReport.set(report);
+                  this.state.setTestReport(report, latestReport.fileName);
+                  this.processReport(report);
+                  this.isLoading.set(false);
+                },
+                error: (err) => {
+                  this.error.set('Failed to load test report: ' + err.message);
+                  this.isLoading.set(false);
+                },
+              });
+          } else {
+            this.error.set('No test reports found. Please run tests first.');
+            this.isLoading.set(false);
+          }
+        },
+        error: (err) => {
+          this.error.set('Failed to list test reports: ' + err.message);
+          this.isLoading.set(false);
+        },
+      });
+    }
+  }
+
+  processReport(report: TestReport) {
+    const categories = report.categories || {};
+    const categoryNames = Object.keys(categories);
+
+    // Compute totals
+    let totalPassed = 0,
+      totalFailed = 0,
+      totalSkipped = 0,
+      totalTests = 0;
+    const passedCounts: number[] = [],
+      failedCounts: number[] = [],
+      skippedCounts: number[] = [];
+
+    categoryNames.forEach((cat) => {
+      const subcats = categories[cat];
+      let catPassed = 0,
+        catFailed = 0,
+        catSkipped = 0;
+
+      Object.values(subcats).forEach((subcat: any) => {
+        const p = subcat.passed || 0;
+        const f = subcat.failed || 0;
+        const s = subcat.skipped || 0;
+
+        catPassed += p;
+        catFailed += f;
+        catSkipped += s;
+
+        totalPassed += p;
+        totalFailed += f;
+        totalSkipped += s;
+        totalTests += p + f + s;
+      });
+
+      passedCounts.push(catPassed);
+      failedCounts.push(catFailed);
+      skippedCounts.push(catSkipped);
+    });
+
+    this.totalTests.set(totalTests);
+    this.totalPassed.set(totalPassed);
+    this.totalFailed.set(totalFailed);
+    this.totalSkipped.set(totalSkipped);
+    this.categories.set(categoryNames);
+
+    const accuracy =
+      totalTests > 0 ? ((totalPassed / totalTests) * 100).toFixed(2) : '0.00';
+    this.accuracy.set(accuracy);
+
+    const perfScore = (
+      parseFloat(accuracy) * 0.7 +
+      (totalTests > 0 ? (totalPassed / totalTests) * 100 : 0) * 0.3
+    ).toFixed(1);
+    this.performanceScore.set(perfScore);
+
+    // Analyze APIs
+    const { endpointsMap, methodsMap, collectedDurations } =
+      this.analyzeAPITests(categories);
+    const totalEndpoints = Object.keys(endpointsMap).filter(
+      (ep) => ep !== 'UNKNOWN'
+    ).length;
+    this.totalAPIs.set(totalEndpoints || 0);
+
+    if (collectedDurations.length > 0) {
+      const totalExec = collectedDurations.reduce((sum, val) => sum + val, 0);
+      const avgExec = totalExec / collectedDurations.length;
+      this.avgExecTime.set(Math.round(avgExec) + ' ms');
+      this.totalExecTime.set(Math.round(totalExec) + ' ms');
+    }
+
+    // Render charts after a short delay to ensure view is ready
+    setTimeout(() => {
+      if (this.activeTab === 'Overview') {
+        this.renderOverviewChart(
+          categoryNames,
+          passedCounts,
+          failedCounts,
+          skippedCounts
+        );
+      }
+      this.applyFilters();
+      if (this.activeTab === 'APIAnalysis') {
+        this.renderAPIAnalysisCharts(report, endpointsMap, methodsMap);
+      }
+      if (this.activeTab === 'PerformanceMetrics') {
+        this.renderPerformanceMetrics(report);
+      }
+      if (this.activeTab === 'LLMEvaluation') {
+        this.renderLLMEvaluation();
+      }
+    }, 200);
+  }
+
+  analyzeAPITests(categories: any) {
+    const endpointsMap: any = {};
+    const methodsMap: any = {};
+    const collectedDurations: number[] = [];
+
+    Object.values(categories).forEach((subcats: any) => {
+      Object.values(subcats).forEach((subcat: any) => {
+        (subcat.tests || []).forEach((test: any) => {
+          const parsed = this.parseMethodEndpoint(test.title);
+          if (parsed) {
+            const { method, endpoint } = parsed;
+            const key = `${method} ${endpoint}`;
+
+            if (!endpointsMap[key]) {
+              endpointsMap[key] = {
+                passed: 0,
+                failed: 0,
+                skipped: 0,
+                durations: [],
+              };
+            }
+            endpointsMap[key][test.status]++;
+            if (test.duration) {
+              endpointsMap[key].durations.push(test.duration);
+              collectedDurations.push(test.duration);
+            }
+
+            if (!methodsMap[method]) {
+              methodsMap[method] = { passed: 0, failed: 0, skipped: 0 };
+            }
+            methodsMap[method][test.status]++;
+          }
+        });
+      });
+    });
+
+    return { endpointsMap, methodsMap, collectedDurations };
+  }
+
+  parseMethodEndpoint(
+    title: string
+  ): { method: string; endpoint: string } | null {
+    const m = title.match(/\b(GET|POST|PUT|DELETE)\b\s+([^\s(]+)\b/i);
+    if (m) {
+      return { method: m[1].toUpperCase(), endpoint: m[2] };
+    }
+    return null;
+  }
+
+  renderOverviewChart(
+    categories: string[],
+    passed: number[],
+    failed: number[],
+    skipped: number[]
+  ) {
+    if (!this.overviewChartRef) return;
+
+    const ctx = this.overviewChartRef.nativeElement.getContext('2d');
+    if (!ctx) return;
+
+    // Destroy existing chart
+    const existing = this.charts.get('overview');
+    if (existing) {
+      existing.destroy();
+    }
+
+    const chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: categories,
+        datasets: [
+          { label: 'Passed', data: passed, backgroundColor: 'green' },
+          { label: 'Failed', data: failed, backgroundColor: 'red' },
+          { label: 'Skipped', data: skipped, backgroundColor: 'orange' },
+        ],
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: 'top' },
+          datalabels: {
+            display: true,
+          },
+        },
+      },
+      plugins: [ChartDataLabels],
+    });
+
+    this.charts.set('overview', chart);
+  }
+
+  applyFilters() {
+    const report = this.testReport();
+    if (!report) return;
+
+    const categories = report.categories || {};
+    const filteredTests: any[] = [];
+    let passed = 0,
+      failed = 0,
+      skipped = 0;
+
+    Object.entries(categories).forEach(([cat, subcats]: [string, any]) => {
+      if (this.selectedCategory !== 'All' && cat !== this.selectedCategory)
+        return;
+
+      Object.entries(subcats).forEach(([subcat, details]: [string, any]) => {
+        const tests = Array.isArray(details.tests) ? details.tests : [];
+        tests.forEach((test: any) => {
+          if (
+            this.selectedStatus !== 'All' &&
+            test.status !== this.selectedStatus
+          )
+            return;
+
+          filteredTests.push({ ...test, category: cat, subcategory: subcat });
+          if (test.status === 'passed') passed++;
+          else if (test.status === 'failed') failed++;
+          else skipped++;
+        });
+      });
+    });
+
+    this.filteredTests.set(filteredTests);
+    this.filteredTestsCount.set(filteredTests.length);
+    this.filteredPassed.set(passed);
+    this.filteredFailed.set(failed);
+    this.filteredSkipped.set(skipped);
+  }
+
+  resetFilters() {
+    this.selectedCategory = 'All';
+    this.selectedStatus = 'All';
+    this.applyFilters();
+  }
+
+  renderAPIAnalysisCharts(
+    report: TestReport,
+    endpointsMap: any,
+    methodsMap: any
+  ) {
+    // Endpoint Performance Chart
+    if (
+      this.endpointPerfChartRef &&
+      this.selectedAPISection === 'endpointPerf'
+    ) {
+      setTimeout(() => this.renderEndpointPerformance(endpointsMap), 100);
+    }
+
+    // Method Pass Rate Chart
+    if (
+      this.methodPassChartRef &&
+      this.selectedAPISection === 'methodPassRate'
+    ) {
+      setTimeout(() => this.renderMethodPassRate(methodsMap), 100);
+    }
+
+    // Assertions Chart
+    if (this.assertionsChartRef && this.selectedAPISection === 'assertions') {
+      setTimeout(() => this.renderAssertionsChart(report), 100);
+    }
+
+    // Top Failed Endpoints Chart
+    if (this.topFailedChartRef && this.selectedAPISection === 'topFailed') {
+      setTimeout(() => this.renderTopFailedEndpoints(endpointsMap), 100);
+    }
+  }
+
+  renderEndpointPerformance(endpointsMap: any) {
+    if (!this.endpointPerfChartRef) return;
+    const ctx = this.endpointPerfChartRef.nativeElement.getContext('2d');
+    if (!ctx) return;
+
+    const existing = this.charts.get('endpointPerf');
+    if (existing) existing.destroy();
+
+    const labels: string[] = [];
+    const avgDurations: (number | null)[] = [];
+    const passRates: (number | null)[] = [];
+
+    Object.entries(endpointsMap).forEach(([ep, data]: [string, any]) => {
+      labels.push(ep);
+      if (data.durations && data.durations.length > 0) {
+        const avg =
+          data.durations.reduce((s: number, v: number) => s + v, 0) /
+          data.durations.length;
+        avgDurations.push(Math.round(avg));
+        passRates.push(null);
+      } else {
+        avgDurations.push(null);
+        const total = data.passed + data.failed + data.skipped;
+        const pr = total > 0 ? Math.round((data.passed / total) * 100) : 0;
+        passRates.push(pr);
+      }
+    });
+
+    const chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Avg duration (ms)',
+            data: avgDurations,
+            backgroundColor: '#4CAF50',
+          },
+          {
+            label: 'Pass rate (%)',
+            data: passRates,
+            backgroundColor: '#2196F3',
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: 'top' },
+          datalabels: {
+            display: true,
+          },
+        },
+        scales: {
+          y: { beginAtZero: true },
+        },
+      },
+      plugins: [ChartDataLabels],
+    });
+
+    this.charts.set('endpointPerf', chart);
+  }
+
+  renderMethodPassRate(methodsMap: any) {
+    if (!this.methodPassChartRef) return;
+    const ctx = this.methodPassChartRef.nativeElement.getContext('2d');
+    if (!ctx) return;
+
+    const existing = this.charts.get('methodPass');
+    if (existing) existing.destroy();
+
+    const order = ['GET', 'POST', 'PUT', 'DELETE', 'OTHER'];
+    const labels: string[] = [];
+    const passCounts: number[] = [];
+    const failCounts: number[] = [];
+    const passPercents: number[] = [];
+
+    order.forEach((method) => {
+      if (methodsMap[method] || method === 'OTHER') {
+        const data = methodsMap[method] || { passed: 0, failed: 0, skipped: 0 };
+        const total = data.passed + data.failed + data.skipped;
+        const passPercent =
+          total > 0 ? Math.round((data.passed / total) * 100) : 0;
+        labels.push(method);
+        passCounts.push(data.passed);
+        failCounts.push(data.failed);
+        passPercents.push(passPercent);
+      }
+    });
+
+    const chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Passed', data: passCounts, backgroundColor: '#16a34a' },
+          { label: 'Failed', data: failCounts, backgroundColor: '#ef4444' },
+        ],
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: 'top' },
+          datalabels: {
+            display: true,
+          },
+        },
+        scales: { y: { beginAtZero: true } },
+      },
+      plugins: [ChartDataLabels],
+    });
+
+    // Update method counts list
+    const methodCountsData = labels.map((method, i) => ({
+      method,
+      passed: passCounts[i],
+      failed: failCounts[i],
+      passRate: passPercents[i],
+    }));
+    this.methodCounts.set(methodCountsData);
+
+    this.charts.set('methodPass', chart);
+  }
+
+  renderAssertionsChart(report: TestReport) {
+    if (!this.assertionsChartRef) return;
+    const ctx = this.assertionsChartRef.nativeElement.getContext('2d');
+    if (!ctx) return;
+
+    const existing = this.charts.get('assertions');
+    if (existing) existing.destroy();
+
+    let assertionPassed = 0,
+      assertionFailed = 0;
+    const categories = report.categories || {};
+
+    Object.values(categories).forEach((subcats: any) => {
+      Object.values(subcats).forEach((group: any) => {
+        (group.tests || []).forEach((test: any) => {
+          if (
+            Array.isArray(test.failureMessages) &&
+            test.failureMessages.length > 0
+          ) {
+            assertionFailed++;
+          } else {
+            assertionPassed++;
+          }
+        });
+      });
+    });
+
+    const total = assertionPassed + assertionFailed;
+    const passedPercent =
+      total > 0 ? Math.round((assertionPassed / total) * 100) : 0;
+    const failedPercent =
+      total > 0 ? Math.round((assertionFailed / total) * 100) : 0;
+
+    const chart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Passed Assertions', 'Failed Assertions'],
+        datasets: [
+          {
+            data: [assertionPassed, assertionFailed],
+            backgroundColor: ['#16a34a', '#ef4444'],
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: {
+          layout: {
+            padding: { top: 60, bottom: 60, left: 60, right: 60 },
+          },
+        },
+        cutout: '65%',
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              boxWidth: 14,
+              color: '#1e293b',
+              font: { size: 13, weight: 'normal' },
+              padding: 30,
+            },
+          },
+          datalabels: {
+            color: '#1e293b',
+            font: { weight: 'bold', size: 11 },
+            align: 'end',
+            anchor: 'end',
+            offset: 6,
+            formatter: (value: any, ctx: any) => {
+              const total = ctx.chart.data.datasets[0].data.reduce(
+                (a: number, b: number) => a + b,
+                0
+              );
+              const pct = total ? ((value / total) * 100).toFixed(1) + '%' : '';
+              return value > 0 ? `${value} (${pct})` : '';
+            },
+          },
+        },
+      } as any,
+      plugins: [ChartDataLabels],
+    });
+
+    this.charts.set('assertions', chart);
+  }
+
+  renderTopFailedEndpoints(endpointsMap: any) {
+    if (!this.topFailedChartRef) return;
+    const ctx = this.topFailedChartRef.nativeElement.getContext('2d');
+    if (!ctx) return;
+
+    const existing = this.charts.get('topFailed');
+    if (existing) existing.destroy();
+
+    const ranks = Object.entries(endpointsMap)
+      .map(([ep, d]: [string, any]) => ({ ep, failures: d.failed || 0 }))
+      .sort((a, b) => b.failures - a.failures)
+      .slice(0, 10);
+
+    const labels = ranks.map((r) => r.ep);
+    const values = ranks.map((r) => r.failures);
+
+    const chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Failure Count', data: values, backgroundColor: '#ef4444' },
+        ],
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          datalabels: {
+            display: true,
+          },
+        },
+        scales: { y: { beginAtZero: true } },
+      },
+      plugins: [ChartDataLabels],
+    });
+
+    this.charts.set('topFailed', chart);
+  }
+
+  renderPerformanceMetrics(report: TestReport) {
+    const categories = report.categories || {};
+
+    // Status Code Breakdown
+    const statusCounts: { [key: string]: number } = {
+      '2xx': 0,
+      '4xx': 0,
+      '5xx': 0,
+    };
+
+    Object.values(categories).forEach((subcats: any) => {
+      Object.values(subcats).forEach((subcat: any) => {
+        (subcat.tests || []).forEach((test: any) => {
+          (test.failureMessages || []).forEach((msg: string) => {
+            const m = msg.match(/\b(\d{3})\b/);
+            if (m) {
+              const code = parseInt(m[1]);
+              if (code >= 200 && code < 300) statusCounts['2xx']++;
+              else if (code >= 400 && code < 500) statusCounts['4xx']++;
+              else if (code >= 500 && code < 600) statusCounts['5xx']++;
+            }
+          });
+        });
+      });
+    });
+
+    if (this.statusCodeChartRef) {
+      setTimeout(() => {
+        const ctx = this.statusCodeChartRef.nativeElement.getContext('2d');
+        if (ctx) {
+          const existing = this.charts.get('statusCode');
+          if (existing) existing.destroy();
+
+          const chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: Object.keys(statusCounts),
+              datasets: [
+                {
+                  label: 'Responses',
+                  data: Object.values(statusCounts),
+                  backgroundColor: ['#22c55e', '#eab308', '#dc2626'],
+                  borderRadius: 6,
+                },
+              ],
+            },
+            options: {
+              plugins: {
+                legend: { display: false },
+                datalabels: {
+                  display: true,
+                },
+              },
+              scales: {
+                y: {
+                  beginAtZero: true,
+                  title: { display: true, text: 'Count' },
+                },
+              },
+            },
+            plugins: [ChartDataLabels],
+          });
+
+          this.charts.set('statusCode', chart);
+        }
+      }, 100);
+    }
+
+    // Response Time Distribution
+    const durations: number[] = [];
+    Object.values(categories).forEach((subcats: any) => {
+      Object.values(subcats).forEach((subcat: any) => {
+        (subcat.tests || []).forEach((test: any) => {
+          if (typeof test.duration === 'number') durations.push(test.duration);
+        });
+      });
+    });
+
+    if (durations.length && this.responseTimeChartRef) {
+      setTimeout(() => {
+        const sorted = [...durations].sort((a, b) => a - b);
+        const avg = sorted.reduce((a, b) => a + b, 0) / sorted.length;
+        const min = sorted[0];
+        const max = sorted[sorted.length - 1];
+        const p95 = sorted[Math.floor(sorted.length * 0.95)];
+
+        const ctx = this.responseTimeChartRef.nativeElement.getContext('2d');
+        if (ctx) {
+          const existing = this.charts.get('responseTime');
+          if (existing) existing.destroy();
+
+          const chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: ['Min', 'Average', '95th Percentile', 'Max'],
+              datasets: [
+                {
+                  label: 'Response Time (ms)',
+                  data: [min, Math.round(avg), p95, max],
+                  backgroundColor: ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444'],
+                  borderRadius: 6,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx: any) => `${ctx.label}: ${ctx.raw} ms`,
+                  },
+                },
+                datalabels: {
+                  display: true,
+                },
+              },
+              scales: {
+                y: {
+                  beginAtZero: true,
+                  title: { display: true, text: 'Milliseconds (ms)' },
+                },
+              },
+            },
+            plugins: [ChartDataLabels],
+          });
+
+          this.charts.set('responseTime', chart);
+        }
+      }, 100);
+    }
+
+    // Error & Failure Insights
+    const reasonCounts: { [key: string]: number } = {
+      'Assertion Failed': 0,
+      'Invalid Response': 0,
+      'Schema Validation Failed': 0,
+    };
+    const errorCodes: { [key: number]: number } = {
+      400: 0,
+      401: 0,
+      403: 0,
+      404: 0,
+      422: 0,
+      500: 0,
+    };
+
+    Object.values(categories).forEach((subcats: any) => {
+      Object.values(subcats).forEach((subcat: any) => {
+        (subcat.tests || []).forEach((test: any) => {
+          if (test.status === 'failed') {
+            (test.failureMessages || []).forEach((msg: string) => {
+              if (/assert|expect\(received\)/i.test(msg)) {
+                reasonCounts['Assertion Failed']++;
+              }
+              if (/invalid/i.test(msg)) {
+                reasonCounts['Invalid Response']++;
+              }
+              if (/schema validation/i.test(msg)) {
+                reasonCounts['Schema Validation Failed']++;
+              }
+
+              const code = msg.match(/\b(400|401|403|404|422|500)\b/);
+              if (code) {
+                errorCodes[parseInt(code[1])]++;
+              }
+            });
+          }
+        });
+      });
+    });
+
+    if (this.errorTypeChartRef) {
+      setTimeout(() => {
+        const ctx = this.errorTypeChartRef.nativeElement.getContext('2d');
+        if (ctx) {
+          const existing = this.charts.get('errorType');
+          if (existing) existing.destroy();
+
+          const chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: Object.keys(reasonCounts),
+              datasets: [
+                {
+                  data: Object.values(reasonCounts),
+                  backgroundColor: '#ef4444',
+                },
+              ],
+            },
+            options: {
+              plugins: {
+                legend: { display: false },
+                datalabels: {
+                  display: true,
+                },
+              },
+            },
+            plugins: [ChartDataLabels],
+          });
+
+          this.charts.set('errorType', chart);
+        }
+      }, 100);
+    }
+
+    if (this.errorStatusChartRef) {
+      setTimeout(() => {
+        const ctx = this.errorStatusChartRef.nativeElement.getContext('2d');
+        if (ctx) {
+          const existing = this.charts.get('errorStatus');
+          if (existing) existing.destroy();
+
+          const errorCodesValues = Object.values(errorCodes);
+          const errorCodesTotal = errorCodesValues.reduce((a, b) => a + b, 0);
+
+          const errorCodesBgColors = [
+            '#ef4444',
+            '#f59e0b',
+            '#3b82f6',
+            '#64748b',
+            '#a855f7',
+            '#ec4899',
+          ];
+
+          const chart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+              labels: Object.keys(errorCodes).map((k) => k.toString()),
+              datasets: [
+                {
+                  data: errorCodesValues,
+                  backgroundColor: errorCodesBgColors,
+                },
+              ],
+            },
+            options: {
+              plugins: {
+                legend: { position: 'top' },
+                datalabels: {
+                  anchor: 'center',
+                  align: 'center',
+                  color: (ctx: any) => {
+                    const darkColors = ['#ef4444', '#64748b', '#a855f7'];
+                    return darkColors.includes(
+                      ctx.dataset.backgroundColor[ctx.dataIndex]
+                    )
+                      ? '#fff'
+                      : '#1e293b';
+                  },
+                  font: { weight: 'bold', size: 12 },
+                  formatter: (value: any, ctx: any) => {
+                    if (value === 0) return '';
+                    const dataArr = ctx.chart.data.datasets[0].data;
+                    const total = dataArr.reduce(
+                      (a: number, b: number) => a + b,
+                      0
+                    );
+                    const percent = total
+                      ? ((value / total) * 100).toFixed(1)
+                      : '0';
+                    return `${value} (${percent}%)`;
+                  },
+                },
+              },
+            },
+            plugins: [ChartDataLabels],
+          });
+
+          this.charts.set('errorStatus', chart);
+        }
+      }, 100);
+    }
+  }
+
+  renderLLMEvaluation() {
+    // Placeholder for LLM evaluation chart
+    // This would need LLM evaluation data which is not available in the test report
+    if (this.llmRadarChartRef) {
+      const ctx = this.llmRadarChartRef.nativeElement.getContext('2d');
+      if (ctx) {
+        const existing = this.charts.get('llmRadar');
+        if (existing) existing.destroy();
+
+        // Placeholder chart
+        const chart = new Chart(ctx, {
+          type: 'radar',
+          data: {
+            labels: [
+              'Coverage Depth',
+              'Schema Validation',
+              'Error Handling',
+              'Performance',
+              'Security',
+              'Modularity',
+              'Readability',
+              'Execution Speed',
+              'Framework Compatibility',
+              'Ease of Extension',
+            ],
+            datasets: [
+              {
+                label: 'Model Evaluation',
+                data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                backgroundColor: 'rgba(52, 86, 139, 0.2)',
+                borderColor: 'rgba(52, 86, 139, 1)',
+                pointBackgroundColor: 'rgba(52, 86, 139, 1)',
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            scales: {
+              r: {
+                beginAtZero: true,
+                max: 5,
+              },
+            },
+          },
+        });
+
+        this.charts.set('llmRadar', chart);
+      }
+    }
+  }
+
+  openTab(tab: string) {
+    this.activeTab = tab;
+    const report = this.testReport();
+    if (!report) return;
+
+    // Re-render charts when switching tabs
+    setTimeout(() => {
+      if (tab === 'Overview') {
+        const categories = report.categories || {};
+        const categoryNames = Object.keys(categories);
+        const passedCounts: number[] = [];
+        const failedCounts: number[] = [];
+        const skippedCounts: number[] = [];
+
+        categoryNames.forEach((cat) => {
+          const subcats = categories[cat];
+          let catPassed = 0,
+            catFailed = 0,
+            catSkipped = 0;
+          Object.values(subcats).forEach((subcat: any) => {
+            catPassed += subcat.passed || 0;
+            catFailed += subcat.failed || 0;
+            catSkipped += subcat.skipped || 0;
+          });
+          passedCounts.push(catPassed);
+          failedCounts.push(catFailed);
+          skippedCounts.push(catSkipped);
+        });
+        this.renderOverviewChart(
+          categoryNames,
+          passedCounts,
+          failedCounts,
+          skippedCounts
+        );
+      } else if (tab === 'APIAnalysis') {
+        const { endpointsMap, methodsMap } = this.analyzeAPITests(
+          report.categories
+        );
+        this.renderAPIAnalysisCharts(report, endpointsMap, methodsMap);
+      } else if (tab === 'PerformanceMetrics') {
+        this.renderPerformanceMetrics(report);
+      } else if (tab === 'LLMEvaluation') {
+        this.renderLLMEvaluation();
+      }
+    }, 100);
+  }
+
+  openPerfTab(tab: string) {
+    this.activePerfTab = tab;
+    if (tab === 'PerfMain' && this.testReport()) {
+      setTimeout(() => {
+        this.renderPerformanceMetrics(this.testReport()!);
+      }, 100);
+    }
+  }
+
+  onAPISectionChange() {
+    const report = this.testReport();
+    if (report) {
+      const { endpointsMap, methodsMap } = this.analyzeAPITests(
+        report.categories
+      );
+      setTimeout(() => {
+        this.renderAPIAnalysisCharts(report, endpointsMap, methodsMap);
+      }, 100);
+    }
+  }
+
+  getStatusColor(status: string): string {
+    switch (status) {
+      case 'passed':
+        return 'green';
+      case 'failed':
+        return 'red';
+      case 'skipped':
+        return 'gray';
+      default:
+        return 'black';
+    }
+  }
+
+  viewTestDetails(test: any) {
+    // Placeholder for viewing test details
+    // This could open a modal or navigate to a detail view
+    console.log('Viewing test details:', test);
+    // You can implement a modal or detail view here
+    alert(
+      `Test: ${test.title}\nStatus: ${test.status}\nCategory: ${test.category}\nSubcategory: ${test.subcategory}`
+    );
+  }
 
   goBack() {
     this.router.navigate([''], { queryParams: { step: 'test-runner' } });
