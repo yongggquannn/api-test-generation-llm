@@ -70,8 +70,31 @@
 
     /* table */
     table { border-collapse:collapse; width:100%; margin-top:12px; font-size:13px; }
-    table thead th { text-align:left; background:#0f172a; color:white; padding:10px; border-radius:4px; font-weight:600; }
-    table td { padding:10px; border-bottom:1px solid #eef2f7; color:#0f172a; }
+    table thead th {
+      text-align: left;
+      background: #1e293b; /* deeper navy-gray for a professional tone */
+      color: #f9fafb; /* off-white for softer contrast */
+      padding: 12px 14px; /* more balanced spacing */
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      border-bottom: 2px solid #334155; /* clean separation line */
+    }
+
+
+    table td {
+      padding: 10px 10px;
+      vertical-align: middle;
+    }
+
+        /* Make table header sticky */
+    table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2; /* ensure it stays above rows */
+      background: #1e293b; /* same color as your header */
+      color: #f9fafb;
+    }
+
 
     /* filters */
     .filters { display:flex; gap:10px; align-items:center; margin:10px 0 4px 0; flex-wrap:wrap; }

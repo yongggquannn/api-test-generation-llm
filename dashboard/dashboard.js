@@ -679,6 +679,8 @@ function renderPerformanceMetrics(report) {
     });
   });
 
+  console.log("reasonCounts:", reasonCounts);
+
   const ctxErrType = document.getElementById("errorTypeChart")?.getContext("2d");
   if (ctxErrType) {
     new Chart(ctxErrType, {
