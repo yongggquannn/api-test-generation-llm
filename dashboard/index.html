@@ -446,22 +446,22 @@
         <tr><th>#</th><th>Metric</th><th>Weight</th><th>Justification</th></tr>
       </thead>
       <tbody>
-        <tr><td>1</td><td>Coverage Depth & Scenario Diversity</td><td>20%</td><td>Measures how thoroughly endpoints, CRUD, and edge cases are tested.</td></tr>
-        <tr><td>2</td><td>Schema Validation & Assertion Robustness</td><td>15%</td><td>Assesses accuracy of response validation against schemas and assertions.</td></tr>
-        <tr><td>3</td><td>Error Handling & Negative Testing</td><td>15%</td><td>Evaluates handling of invalid data, missing params, and unauthorized access.</td></tr>
-        <tr><td>4</td><td>Performance & Response Metrics</td><td>10%</td><td>Examines timing, rate limits, and latency validation.</td></tr>
-        <tr><td>5</td><td>Security Edge Cases</td><td>10%</td><td>Checks inclusion of auth, injection, and data protection tests.</td></tr>
-        <tr><td>6</td><td>Modularity & Maintainability</td><td>10%</td><td>Tests are structured with reusable, scalable design.</td></tr>
-        <tr><td>7</td><td>Readability & Clarity</td><td>5%</td><td>Assesses naming, comments, and overall code clarity.</td></tr>
-        <tr><td>8</td><td>Execution Speed / Efficiency</td><td>5%</td><td>Faster tests improve feedback loops in CI/CD.</td></tr>
-        <tr><td>9</td><td>Framework Compatibility</td><td>5%</td><td>Ensures tests run seamlessly in Jest or CI environments.</td></tr>
-        <tr><td>10</td><td>Ease of Extension / Automation Integration</td><td>5%</td><td>Evaluates how easily new tests or LLM outputs can be integrated.</td></tr>
+        <tr><td>1</td><td>Functional & Endpoint Coverage</td><td>20%</td><td>Measures how thoroughly API endpoints, parameters, and CRUD paths are tested.</td></tr>
+        <tr><td>2</td><td>Negative & Error Handling</td><td>10%</td><td>Validates system robustness when faced with malformed JSON, invalid payloads, or missing fields.</td></tr>
+        <tr><td>3</td><td>Validation Accuracy (Schema / Data)</td><td>10%</td><td>Ensures response payloads match OpenAPI/JSON schema and data constraints (Ajv, field types, enums).</td></tr>
+        <tr><td>4</td><td>Authentication & Authorization Testing</td><td>10%</td><td>Confirms endpoints enforce correct API-key / OAuth flows and reject unauthorized access.</td></tr>
+        <tr><td>5</td><td>Security Testing (SQLi, XSS, Payload Sanitization)</td><td>10%</td><td>Detects vulnerabilities such as injection, XSS, or large-payload denial risks.</td></tr>
+        <tr><td>6</td><td>Performance & Rate Limiting</td><td>10%</td><td>Evaluates latency, throughput, and 429-handling to maintain API reliability under load.</td></tr>
+        <tr><td>7</td><td>Integration / Workflow Scenarios</td><td>10%</td><td>Measures multi-step end-to-end process coverage (e.g., create → login → action).</td></tr>
+        <tr><td>8</td><td>Overall Test Coverage Metric</td><td>10%</td><td>Aggregated measure combining executed / total tests per endpoint.</td></tr>
+        <tr><td>9</td><td>Schema Reuse & Maintainability</td><td>5%</td><td>Checks modularity, code reuse (payload factories, Ajv schemas) and long-term maintainability.</td></tr>
+        <tr><td>10</td><td>Response Validation & Consistency</td><td>5%</td><td>Ensures correct headers, content-type, and absence of sensitive data.</td></tr>
       </tbody>
     </table>
 
     <p style="margin-top:10px;">
-      Metrics 1–5 capture <strong>technical robustness (70%)</strong> while metrics 6–10 assess 
-      <strong>practical maintainability (30%)</strong>, ensuring a balanced evaluation.
+      Metrics 1–5 capture <strong>technical robustness (60%)</strong> while metrics 6–10 assess 
+      <strong>practical maintainability (40%)</strong>, ensuring a balanced evaluation.
     </p>
   </div>
 </div>

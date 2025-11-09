@@ -927,7 +927,7 @@ function renderLLMScoreSummary(modelScores = null) {
     // Calculate metrics
     const technical = scores.slice(0, 5).reduce((a, b) => a + b, 0);
     const practical = scores.slice(5).reduce((a, b) => a + b, 0);
-    const total = ((technical / 25) * 70 + (practical / 25) * 30).toFixed(0); // Weighted total
+    const total = ((technical / 25) * 60 + (practical / 25) * 40).toFixed(0); // Weighted total
 
     const row = `
       <tr>
