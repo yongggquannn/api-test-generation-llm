@@ -215,18 +215,22 @@ export class GenerateStepComponent implements OnInit {
   loadModels() {
     this.testGenService.getAvailableModels().subscribe({
       next: (models) => {
-        this.availableModels.set(models);
+        const sorted = [...models].sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+        );
+        this.availableModels.set(sorted);
       },
       error: (error) => {
         console.error('Failed to load models:', error);
         this.errorMessage.set('Failed to connect to test generation API. ' + error.message);
         // Set default models as fallback
-        this.availableModels.set([
+        const defaults = [
           { id: '4.1', name: 'GPT-4.1' },
           { id: '5', name: 'GPT-5' },
           { id: 'grok', name: 'Grok' },
           { id: 'mini', name: 'O3-Mini' }
-        ]);
+        ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+        this.availableModels.set(defaults);
       }
     });
   }

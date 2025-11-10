@@ -36,30 +36,24 @@ function containsDangerousPatterns(str) {
   return dangerousPatterns.some(pattern => pattern.test(str));
 }
 
-// In-memory storage
+function authRequired(req, res, next) {
+  const apiKey = req.headers['api_key'];
+  const authHeader = req.headers['authorization'];
+  if (!apiKey && !authHeader) {
+    return res.status(401).json({ code: 401, message: 'Unauthorized' });
+  }
+  if (apiKey && apiKey !== API_KEY_DEFAULT) {
+    return res.status(403).json({ code: 403, message: 'Forbidden' });
+  }
+  next();
+}
+
 let pets = [];
 let users = [];
 let petIdCounter = 1;
 let userIdCounter = 1;
 let requestCount = 0;
 
-// Auth middleware
-function checkAuth(req, res, next) {
-  const apiKey = req.headers['api_key'];
-  const authHeader = req.headers['authorization'];
-  if (!apiKey && !authHeader) {
-    return res.status(401).json({ code: 401, message: 'Missing authentication' });
-  }
-  if (apiKey && apiKey !== API_KEY_DEFAULT) {
-    return res.status(403).json({ code: 403, message: 'Invalid API key' });
-  }
-  if (authHeader && !authHeader.startsWith('Bearer ')) {
-    return res.status(403).json({ code: 403, message: 'Invalid Authorization header' });
-  }
-  next();
-}
-
-// Rate limiting middleware
 app.use((req, res, next) => {
   requestCount++;
   if (requestCount > RATE_LIMIT_MAX) {
@@ -68,120 +62,84 @@ app.use((req, res, next) => {
   next();
 });
 
-// Validation helpers
-function validatePet(pet) {
-  const allowedFields = ['id', 'name', 'category', 'photoUrls', 'tags', 'status'];
-  const errors = [];
-  Object.keys(pet).forEach(field => {
-    if (!allowedFields.includes(field)) {
-      errors.push({ field, message: 'Unexpected field' });
-    }
-  });
-  if (!pet.name || typeof pet.name !== 'string' || pet.name.length < 1) {
-    errors.push({ field: 'name', message: 'Name is required' });
-  }
-  if (containsDangerousPatterns(pet.name)) {
-    errors.push({ field: 'name', message: 'Dangerous input detected' });
-  }
-  if (!Array.isArray(pet.photoUrls) || pet.photoUrls.length < 1) {
-    errors.push({ field: 'photoUrls', message: 'At least one photo URL is required' });
-  }
-  if (pet.status && !['available', 'pending', 'sold'].includes(pet.status)) {
-    errors.push({ field: 'status', message: 'Invalid status' });
-  }
-  return errors;
-}
-
-function validateUser(user) {
-  const allowedFields = ['id', 'username', 'firstName', 'lastName', 'email', 'password', 'phone', 'userStatus'];
-  const errors = [];
-  Object.keys(user).forEach(field => {
-    if (!allowedFields.includes(field)) {
-      errors.push({ field, message: 'Unexpected field' });
-    }
-  });
-  if (!user.username || typeof user.username !== 'string' || user.username.length < 3) {
-    errors.push({ field: 'username', message: 'Invalid username' });
-  }
-  if (containsDangerousPatterns(user.username)) {
-    errors.push({ field: 'username', message: 'Dangerous input detected' });
-  }
-  if (!user.password || typeof user.password !== 'string' || user.password.length < 6) {
-    errors.push({ field: 'password', message: 'Invalid password' });
-  }
-  return errors;
-}
-
-// Endpoints
-app.get(BASE_PATH + '/pets', (req, res) => {
+// /pets
+app.get(`${BASE_PATH}/pets`, (req, res) => {
+  res.set('X-Total-Count', pets.length);
   res.json(pets);
 });
 
-app.post(BASE_PATH + '/pets', checkAuth, (req, res) => {
-  const errors = validatePet(req.body);
-  if (errors.length) {
-    return res.status(errors.some(e => e.message.includes('Dangerous')) ? 400 : 422).json({ code: errors.some(e => e.message.includes('Dangerous')) ? 400 : 422, message: 'Validation failed', errors });
+app.post(`${BASE_PATH}/pets`, authRequired, (req, res) => {
+  const pet = req.body;
+  const allowedFields = ['name', 'category', 'photoUrls', 'tags', 'status'];
+  if (Object.keys(pet).some(k => !allowedFields.includes(k))) {
+    return res.status(422).json({ code: 422, message: 'Validation failed', errors: [{ field: 'unknown', message: 'Unexpected field' }] });
   }
-  const pet = { ...req.body, id: petIdCounter++ };
+  if (!pet.name || !pet.photoUrls) {
+    return res.status(400).json({ code: 400, message: 'Invalid input' });
+  }
+  if (containsDangerousPatterns(pet.name)) {
+    return res.status(400).json({ code: 400, message: 'Dangerous input detected' });
+  }
+  pet.id = petIdCounter++;
   pets.push(pet);
   res.status(201).json(pet);
 });
 
-app.get(BASE_PATH + '/pets/:petId', (req, res) => {
-  const id = parseInt(req.params.petId, 10);
-  const pet = pets.find(p => p.id === id);
+app.patch(`${BASE_PATH}/pets`, (req, res) => {
+  res.status(405).json({ code: 405, message: 'Method Not Allowed' });
+});
+
+// /pets/{petId}
+app.get(`${BASE_PATH}/pets/:petId`, (req, res) => {
+  const pet = pets.find(p => p.id === parseInt(req.params.petId));
   if (!pet) return res.status(404).json({ code: 404, message: 'Pet not found' });
   res.json(pet);
 });
 
-app.put(BASE_PATH + '/pets/:petId', checkAuth, (req, res) => {
-  const id = parseInt(req.params.petId, 10);
-  const petIndex = pets.findIndex(p => p.id === id);
-  if (petIndex === -1) return res.status(404).json({ code: 404, message: 'Pet not found' });
-  const errors = validatePet(req.body);
-  if (errors.length) {
-    return res.status(422).json({ code: 422, message: 'Validation failed', errors });
+app.put(`${BASE_PATH}/pets/:petId`, authRequired, (req, res) => {
+  const idx = pets.findIndex(p => p.id === parseInt(req.params.petId));
+  if (idx === -1) return res.status(404).json({ code: 404, message: 'Pet not found' });
+  const pet = req.body;
+  if (containsDangerousPatterns(pet.name)) {
+    return res.status(400).json({ code: 400, message: 'Dangerous input detected' });
   }
-  pets[petIndex] = { ...req.body, id };
-  res.json(pets[petIndex]);
+  pets[idx] = pet;
+  res.json(pet);
 });
 
-app.delete(BASE_PATH + '/pets/:petId', checkAuth, (req, res) => {
-  const id = parseInt(req.params.petId, 10);
-  const petIndex = pets.findIndex(p => p.id === id);
-  if (petIndex === -1) return res.status(404).json({ code: 404, message: 'Pet not found' });
-  pets.splice(petIndex, 1);
+app.delete(`${BASE_PATH}/pets/:petId`, authRequired, (req, res) => {
+  const idx = pets.findIndex(p => p.id === parseInt(req.params.petId));
+  if (idx === -1) return res.status(404).json({ code: 404, message: 'Pet not found' });
+  pets.splice(idx, 1);
   res.status(204).send();
 });
 
-app.post(BASE_PATH + '/users', (req, res) => {
-  const errors = validateUser(req.body);
-  if (errors.length) {
-    return res.status(400).json({ code: 400, message: 'Invalid user data', errors });
+// /users
+app.post(`${BASE_PATH}/users`, (req, res) => {
+  const user = req.body;
+  const allowedFields = ['id', 'username', 'firstName', 'lastName', 'email', 'password', 'phone', 'userStatus'];
+  if (Object.keys(user).some(k => !allowedFields.includes(k))) {
+    return res.status(400).json({ code: 400, message: 'Invalid user data' });
   }
-  const user = { ...req.body, id: userIdCounter++ };
+  if (containsDangerousPatterns(user.username)) {
+    return res.status(400).json({ code: 400, message: 'Dangerous input detected' });
+  }
+  user.id = userIdCounter++;
   users.push(user);
   res.status(201).json(user);
 });
 
-app.get(BASE_PATH + '/users/login', (req, res) => {
+// /users/login
+app.get(`${BASE_PATH}/users/login`, (req, res) => {
   const { username, password } = req.query;
-  const user = users.find(u => u.username === username);
-  if (!user || user.password !== password) {
+  const user = users.find(u => u.username === username && u.password === password);
+  if (!user) {
     return res.status(400).json({ code: 400, message: 'Invalid username/password' });
   }
-  res.json({ token: 'mock-token', expiresAt: new Date(Date.now() + 3600 * 1000).toISOString() });
-});
-
-// Unsupported methods
-app.all(BASE_PATH + '/pets', (req, res, next) => {
-  if (!['GET', 'POST'].includes(req.method)) {
-    return res.status(405).json({ code: 405, message: 'Method Not Allowed' });
-  }
-  next();
+  res.json({ token: 'mock-token', expiresAt: new Date(Date.now() + 3600000).toISOString() });
 });
 
 app.listen(PORT, () => {
   console.log(`Mock server running at http://localhost:${PORT}${BASE_PATH}`);
-  console.log(`API_KEY: ${API_KEY_DEFAULT}, Rate Limit: ${RATE_LIMIT_MAX}, Mode: ${process.env.NODE_ENV}`);
+  console.log(`Rate limit max: ${RATE_LIMIT_MAX}`);
 });

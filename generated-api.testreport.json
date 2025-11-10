@@ -1,170 +1,116 @@
 {
   "summary": {
-    "totalTests": 14,
-    "passed": 12,
-    "failed": 2,
+    "totalTests": 15,
+    "passed": 11,
+    "failed": 4,
     "skipped": 0,
-    "totalExecutionTime": 686,
-    "totalTestTime": 70,
-    "averageTimePerTest": 5
+    "totalExecutionTime": 737,
+    "totalTestTime": 65,
+    "averageTimePerTest": 4.333333333333333
   },
   "categories": {
-    "Functional & Endpoint Coverage": {
-      "Positive test cases": {
-        "passed": 2,
-        "failed": 0,
+    "Uncategorized": {
+      "General": {
+        "passed": 11,
+        "failed": 4,
         "skipped": 0,
         "tests": [
           {
-            "title": "/pets endpoint GET /pets returns list of pets",
+            "title": "/pets endpoint GET /pets should return list of pets",
             "status": "passed",
-            "duration": 35,
+            "duration": 25,
             "failureMessages": []
           },
           {
-            "title": "/users endpoint POST /users creates user",
-            "status": "passed",
-            "duration": 2,
-            "failureMessages": []
-          }
-        ]
-      },
-      "CRUD operations (GET, POST, PUT, DELETE)": {
-        "passed": 3,
-        "failed": 0,
-        "skipped": 0,
-        "tests": [
-          {
-            "title": "/pets/{petId} endpoint GET /pets/{petId} returns pet",
+            "title": "/pets endpoint POST /pets with invalid data should return 422",
             "status": "passed",
             "duration": 3,
             "failureMessages": []
           },
           {
-            "title": "/pets/{petId} endpoint PUT /pets/{petId} updates pet",
+            "title": "/pets endpoint POST /pets missing auth should return 401",
             "status": "passed",
             "duration": 2,
             "failureMessages": []
           },
           {
-            "title": "/pets/{petId} endpoint DELETE /pets/{petId} deletes pet",
+            "title": "/pets endpoint POST /pets with dangerous input should return 400/422",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets endpoint Unsupported method PATCH /pets should return 405",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} endpoint GET /pets/{petId} should return pet",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} endpoint PUT /pets/{petId} should update pet",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} endpoint DELETE /pets/{petId} should delete pet",
+            "status": "passed",
+            "duration": 4,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} endpoint GET non-existent pet should return 404",
             "status": "passed",
             "duration": 1,
             "failureMessages": []
-          }
-        ]
-      }
-    },
-    "Negative & Error Handling": {
-      "Invalid request bodies or headers": {
-        "passed": 2,
-        "failed": 0,
-        "skipped": 0,
-        "tests": [
-          {
-            "title": "/pets endpoint POST /pets with invalid data returns 422",
-            "status": "passed",
-            "duration": 3,
-            "failureMessages": []
           },
           {
-            "title": "/users endpoint POST /users with invalid data returns 400",
+            "title": "/users endpoint POST /users should create user",
             "status": "passed",
             "duration": 1,
             "failureMessages": []
-          }
-        ]
-      },
-      "Unsupported HTTP methods (PATCH, HEAD)": {
-        "passed": 1,
-        "failed": 0,
-        "skipped": 0,
-        "tests": [
-          {
-            "title": "/pets endpoint PATCH /pets returns 405",
-            "status": "passed",
-            "duration": 3,
-            "failureMessages": []
-          }
-        ]
-      }
-    },
-    "Authentication & Authorization": {
-      "Missing credentials": {
-        "passed": 1,
-        "failed": 1,
-        "skipped": 0,
-        "tests": [
-          {
-            "title": "/pets endpoint POST /pets missing auth returns 401",
-            "status": "passed",
-            "duration": 2,
-            "failureMessages": []
           },
           {
-            "title": "/users/login endpoint GET /users/login with invalid credentials returns 400",
+            "title": "/users endpoint POST /users with invalid data should return 400",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 400 Received: 429 at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api.test.js:212:24) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+              "Error: expect(received).toBe(expected) // Object.is equality Expected: 400 Received: 201 at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api.test.js:152:24) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
             ]
-          }
-        ]
-      },
-      "Valid authentication": {
-        "passed": 0,
-        "failed": 1,
-        "skipped": 0,
-        "tests": [
+          },
           {
-            "title": "/users/login endpoint GET /users/login with valid credentials returns token",
+            "title": "/users endpoint POST /users with dangerous input should return 400/422",
+            "status": "failed",
+            "duration": 2,
+            "failureMessages": [
+              "Error: expect(received).toContain(expected) // indexOf Expected value: 429 Received array: [400, 422] at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api.test.js:159:23) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+            ]
+          },
+          {
+            "title": "/users/login endpoint GET /users/login with valid credentials should return token",
             "status": "failed",
             "duration": 3,
             "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 200 Received: 429 at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api.test.js:204:24) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+              "Error: expect(received).toBe(expected) // Object.is equality Expected: 200 Received: 429 at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api.test.js:179:24) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
             ]
-          }
-        ]
-      }
-    },
-    "Security & Edge Cases": {
-      "SQL injection": {
-        "passed": 1,
-        "failed": 0,
-        "skipped": 0,
-        "tests": [
+          },
           {
-            "title": "/pets/{petId} endpoint Security: SQL injection in name returns 400",
-            "status": "passed",
+            "title": "/users/login endpoint GET /users/login with invalid credentials should return 400",
+            "status": "failed",
             "duration": 1,
-            "failureMessages": []
-          }
-        ]
-      },
-      "XSS payloads": {
-        "passed": 1,
-        "failed": 0,
-        "skipped": 0,
-        "tests": [
-          {
-            "title": "/pets/{petId} endpoint Security: XSS in name returns 400",
-            "status": "passed",
-            "duration": 2,
-            "failureMessages": []
-          }
-        ]
-      }
-    },
-    "Performance & Rate Limiting": {
-      "Rate limiting": {
-        "passed": 1,
-        "failed": 0,
-        "skipped": 0,
-        "tests": [
+            "failureMessages": [
+              "Error: expect(received).toBe(expected) // Object.is equality Expected: 400 Received: 429 at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api.test.js:187:24) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+            ]
+          },
           {
             "title": "Rate limiting tests Trigger 429 Too Many Requests",
             "status": "passed",
-            "duration": 11,
+            "duration": 14,
             "failureMessages": []
           }
         ]
