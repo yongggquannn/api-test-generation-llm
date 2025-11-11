@@ -263,6 +263,8 @@ export class GenerateStepComponent implements OnInit {
 
         // Store the generated test file content in state
         this.state.generatedTestFile.set(response.testFile);
+        this.state.modelId.set(this.selectedModelId);
+
 
         // Store the mock server file if present
         if (response.mockServerFile) {
@@ -280,12 +282,13 @@ export class GenerateStepComponent implements OnInit {
         this.state.generatedCases.set(cases);
 
         // NEW: Save test file to disk
-        this.testGenService.saveTestFile(response.testFile, 'generated-api.test.js').subscribe({
+        const modelId = this.state.modelId();
+        this.testGenService.saveTestFile(response.testFile,modelId!).subscribe({
           next: (saveResponse) => {
             console.log('Test file saved to disk:', saveResponse.filePath);
             // Update wizard state with actual file path
             this.state.testFilePath.set(saveResponse.filePath);
-
+            
             this.state.isGenerating.set(false);
 
             // Navigate to test cases view

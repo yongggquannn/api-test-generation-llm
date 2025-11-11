@@ -40,10 +40,10 @@ function authenticate(req, res, next) {
   const apiKey = req.headers['api_key'];
   const authHeader = req.headers['authorization'];
   if (!apiKey || !authHeader) {
-    return res.status(401).json({ code: 401, message: 'Unauthorized' });
+    return res.status(401).json({ code: 401, message: 'Missing authentication' });
   }
   if (apiKey !== API_KEY_DEFAULT || !authHeader.startsWith('Bearer ')) {
-    return res.status(403).json({ code: 403, message: 'Forbidden' });
+    return res.status(403).json({ code: 403, message: 'Invalid authentication' });
   }
   next();
 }
@@ -53,18 +53,20 @@ let petIdCounter = 1;
 let requestCount = 0;
 
 function validatePet(pet) {
+  const allowedFields = ['name', 'category', 'photoUrls', 'status'];
   const errors = [];
-  const allowedFields = ['name', 'category', 'photoUrls', 'status', 'id'];
-  Object.keys(pet).forEach(field => {
-    if (!allowedFields.includes(field)) {
-      errors.push({ field, message: 'Unexpected field' });
+
+  Object.keys(pet).forEach(key => {
+    if (!allowedFields.includes(key)) {
+      errors.push({ field: key, message: 'Unexpected field' });
     }
   });
+
   if (!pet.name || typeof pet.name !== 'string' || pet.name.length < 1 || pet.name.length > 100) {
     errors.push({ field: 'name', message: 'Invalid name' });
   }
   if (containsDangerousPatterns(pet.name)) {
-    errors.push({ field: 'name', message: 'Dangerous input detected' });
+    errors.push({ field: 'name', message: 'Dangerous pattern detected' });
   }
   if (!Array.isArray(pet.photoUrls) || pet.photoUrls.length < 1) {
     errors.push({ field: 'photoUrls', message: 'Invalid photoUrls' });
@@ -80,9 +82,9 @@ app.get(`${BASE_PATH}/pets`, authenticate, (req, res) => {
   if (requestCount > RATE_LIMIT_MAX) {
     return res.status(429).json({ code: 429, message: 'Too Many Requests' });
   }
-  const limit = req.query.limit ? parseInt(req.query.limit, 10) : 20;
-  if (isNaN(limit) || limit < 1 || limit > 100) {
-    return res.status(400).json({ code: 400, message: 'Invalid limit parameter' });
+  const limit = parseInt(req.query.limit) || 20;
+  if (limit < 1 || limit > 100) {
+    return res.status(400).json({ code: 400, message: 'Invalid limit' });
   }
   res.json(pets.slice(0, limit));
 });
@@ -92,21 +94,18 @@ app.post(`${BASE_PATH}/pets`, authenticate, (req, res) => {
   if (requestCount > RATE_LIMIT_MAX) {
     return res.status(429).json({ code: 429, message: 'Too Many Requests' });
   }
-  if (req.headers['content-type'] !== 'application/json') {
-    return res.status(415).json({ code: 415, message: 'Unsupported content type' });
-  }
   const errors = validatePet(req.body);
   if (errors.length > 0) {
-    const status = errors.some(e => e.message.includes('Dangerous')) ? 400 : 422;
-    return res.status(status).json({ code: status, message: 'Validation failed', errors });
+    return res.status(errors.some(e => e.message.includes('Dangerous')) ? 400 : 422)
+      .json({ code: errors.some(e => e.message.includes('Dangerous')) ? 400 : 422, message: 'Validation failed', errors });
   }
-  const newPet = { ...req.body, id: petIdCounter++ };
+  const newPet = { id: petIdCounter++, ...req.body };
   pets.push(newPet);
   res.status(201).json(newPet);
 });
 
 app.get(`${BASE_PATH}/pets/:petId`, authenticate, (req, res) => {
-  const petId = parseInt(req.params.petId, 10);
+  const petId = parseInt(req.params.petId);
   const pet = pets.find(p => p.id === petId);
   if (!pet) {
     return res.status(404).json({ code: 404, message: 'Pet not found' });
@@ -124,5 +123,5 @@ app.head(`${BASE_PATH}/pets/:petId`, (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Mock server running at http://localhost:${PORT}${BASE_PATH}`);
-  console.log(`API Key: ${API_KEY_DEFAULT}, Rate Limit Max: ${RATE_LIMIT_MAX}`);
+  console.log(`API_KEY: ${API_KEY_DEFAULT}, Rate Limit: ${RATE_LIMIT_MAX}, Env: ${process.env.NODE_ENV}`);
 });

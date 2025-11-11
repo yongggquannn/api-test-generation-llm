@@ -1,120 +1,141 @@
-import express from "express";
+import fs from "fs";
+import path from "path";
 import dotenv from "dotenv";
-import AzureOpenAI from "openai";
-import bodyParser from "body-parser";
+import OpenAI from "openai";
 
-dotenv.config({ path: "../.env"});
+dotenv.config({ path: "../.env" });
 
-const app = express();
-app.use(bodyParser.json());
-
-// Initialize Azure OpenAI client
-const client = new AzureOpenAI({
-  endpoint: process.env.GPT41_ENDPOINT,
+const client = new OpenAI({
   apiKey: process.env.GPT41_API_KEY,
-  apiVersion: process.env.GPT41_API_VERSION
+  baseURL: `${process.env.GPT41_ENDPOINT}/openai/deployments/${process.env.GPT41_DEPLOYMENT}`,
+  defaultHeaders: { "api-key": process.env.GPT41_API_KEY },
+  defaultQuery: { "api-version": process.env.GPT41_API_VERSION },
 });
 
+async function evaluateLLMs() {
+  const TEST_FILE_PATH = path.resolve("../generated-api.test.js");
+  const OUTPUT_FILE_PATH = path.resolve("../src/assets/llm_eval_scores.json");
 
-// Insert logic for input of test case generated files from each model from Xapi platform storage
-
-
-app.get("/evaluate-llm-models", async (req, res) => {
-  const prompt = `
-You are an expert QA evaluator.
-Compare the following API test generation models: GPT 4, GPT 5, Grok, and o3-mini based on the provided JSON test case files for each model.
-Evaluate each model across the following ten standardized API testing metrics (1–5 scale, where 5 = excellent, 1 = poor):
-
-'''
-1. Functional & Endpoint Coverage
-   Measures how comprehensively the test suite covers all API endpoints, CRUD operations, query parameters, and workflows.
-   Higher scores indicate broader endpoint testing and inclusion of multiple test categories (functional, integration, negative, etc.).
-
-2. Negative & Error Handling
-   Evaluates how well the tests handle malformed requests, invalid payloads, missing fields, or unsupported methods.
-   High scores indicate diverse invalid-input scenarios and proper assertions for expected error codes (400/404/422).
-
-3. Validation Accuracy (Schema / Data)
-   Measures the extent and correctness of JSON schema validation, data type checks, enum enforcement, and use of validation libraries (e.g., Ajv).
-   High scores indicate consistent use of schema validation and field-level assertions across endpoints.
-
-4. Authentication & Authorization Testing
-   Assesses whether the suite tests valid/invalid credentials, missing API keys, token types, and access control logic.
-   Higher scores show both positive and negative authentication coverage with accurate expected status codes (401/403).
-
-5. Security Testing (SQLi, XSS, Payload Sanitization)
-   Evaluates how well the test suite anticipates and tests against common API vulnerabilities such as SQL injection, XSS, or overly large payloads.
-   High scores indicate realistic attack simulation and verification of correct defensive responses (400/422/413).
-
-6. Performance & Rate Limiting
-   Measures whether the suite assesses response time, throughput, and rate-limiting behavior (e.g., HTTP 429).
-   Higher scores show timing benchmarks, stress loops, or assertions on response duration.
-
-7. Integration / Workflow Scenarios
-   Evaluates the presence of end-to-end (E2E) sequences that chain multiple endpoints (e.g., create user → login → create pet → delete pet).
-   Higher scores indicate logical test flows that verify state transitions and data consistency across endpoints.
-
-8. Schema Reuse & Maintainability
-   Measures the modularity of the code — including reusable factories, helper functions, and centralized schema definitions.
-   High scores reflect low redundancy, clean setup/teardown, and consistent structure for scaling or reuse.
-
-9. Response Validation & Consistency
-   Examines whether responses are validated for headers, content types, sensitive-field exclusion, and general response integrity.
-   High scores indicate checks for response conformity and data security in returned objects.
-
-10. Overall Test Coverage
-    Quantifies the overall completeness of the test suite — considering number of endpoints tested, total test count, and distribution across categories.
-    High scores reflect high coverage ratios, minimal skipped endpoints, and well-balanced test diversity.
-'''
-
-Return your evaluation strictly in JSON format as follows:
-{
-  "GPT 4": [scores],
-  "Grok": [scores],
-  "GPT 5": [scores],
-  "o3-mini": [scores]
-}
-
-If the test file for a model is missing, unreadable, or incomplete, return the scores for that model as "NA".
-
-'''
-Model outputs of various test cases:
-{{GPT_4.1}}
-{{GPT_5}}
-{{Grok}}
-{{o3-mini}}
-'''
-`;
+  let gpt_4 = null;
+  let gpt_5 = null;
+  let grok = null;
+  let o3_mini = null;
 
   try {
+    const fileContent = fs.readFileSync(TEST_FILE_PATH, "utf8");
+
+    // Detect model type from header
+    if (/Model Type:\s*GPT-4/i.test(fileContent)) {
+      gpt_4 = fileContent;
+      console.log("✅ Loaded GPT-4 test file");
+    } else if (/Model Type:\s*GPT-5/i.test(fileContent)) {
+      gpt_5 = fileContent;
+      console.log("✅ Loaded GPT-5 test file");
+    } else if (/Model Type:\s*Grok/i.test(fileContent)) {
+      grok = fileContent;
+      console.log("✅ Loaded Grok test file");
+    } else if (/Model Type:\s*o3-mini/i.test(fileContent)) {
+      o3_mini = fileContent;
+      console.log("✅ Loaded o3-mini test file");
+    } else {
+      console.log("⚠️ Model type not detected in generated-api.test.js header.");
+    }
+  } catch (err) {
+    console.error("❌ Failed to read generated-api.test.js:", err.message);
+    return;
+  }
+
+  const prompt = `
+  You are an expert QA evaluator.
+  Compare the following API test generation models: GPT 4, GPT 5, Grok, and o3-mini based on the provided JSON test case files for each model.
+  Evaluate each model across the following ten standardized API testing metrics (1–5 scale, where 5 = excellent, 1 = poor).
+
+  1. Functional & Endpoint Coverage
+    - Measures how thoroughly API endpoints, parameters, and CRUD paths are tested.
+  2. Negative & Error Handling
+    - Validates system robustness when faced with malformed JSON, invalid payloads, or missing fields.
+  3. Validation Accuracy (Schema / Data)
+    - Ensures response payloads match OpenAPI/JSON schema and data constraints (Ajv, field types, enums).
+  4. Authentication & Authorization Testing
+    - Confirms endpoints enforce correct API-key / OAuth flows and reject unauthorized access.
+  5. Security Testing (SQLi, XSS, Payload Sanitization)
+    - Detects vulnerabilities such as injection, XSS, or large-payload denial risks.
+  6. Performance & Rate Limiting
+    - Evaluates latency, throughput, and 429-handling to maintain API reliability under load.
+  7. Integration / Workflow Scenarios
+    - Measures multi-step end-to-end process coverage (e.g., create → login → action).
+  8. Overall Test Coverage
+    - Aggregated measure combining executed / total tests per endpoint.
+  9. Schema Reuse & Maintainability
+    - Checks modularity, code reuse (payload factories, Ajv schemas) and long-term maintainability.
+  10. Response Validation & Consistency
+    - Ensures correct headers, content-type, and absence of sensitive data.
+
+  Return your evaluation strictly in JSON format as follows as an example:
+  {
+    "GPT 4": [5, 5, 4, 4, 5, 4, 5, 4, 5, 4],
+    "GPT 5": [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+    "Grok": [3, 3, 3, 3, 3, 2, 3, 4, 3, 3],
+    "o3-mini": [4, 4, 4, 3, 3, 3, 4, 5, 4, 4]
+  }
+
+
+  If the test file for a model is missing,unreadable or incomplete return the scores for that model as "NA".
+
+  Model outputs of various test cases:
+
+  GPT 4:
+  ${gpt_4 || "N/A"}
+
+  GPT 5:
+  ${gpt_5 || "N/A"}
+
+  Grok:
+  ${grok || "N/A"}
+
+  o3-mini:
+  ${o3_mini || "N/A"}
+  `;
+
+  try {
+    console.log("Sending evaluation request to Azure OpenAI...");
+
     const response = await client.chat.completions.create({
       model: process.env.GPT41_DEPLOYMENT,
       messages: [
         { role: "system", content: "You are a helpful QA assistant." },
-        { role: "user", content: prompt }
+        { role: "user", content: prompt },
       ],
-      temperature: 0.2
+      temperature: 0.2,
     });
 
     const content = response.choices?.[0]?.message?.content?.trim();
 
     try {
       const result = JSON.parse(content);
-      res.json(result);
+      console.log("Successfully parsed LLM evaluation results:");
+      console.table(result);
+
+      // Save to JSON file
+      fs.writeFileSync(OUTPUT_FILE_PATH, JSON.stringify(result, null, 2));
+      console.log(`💾 Results saved to: ${OUTPUT_FILE_PATH}`);
     } catch (parseErr) {
-      res.status(200).json({
-        error: "Failed to parse LLM output",
-        raw_output: content
-      });
+      console.error("⚠️ Failed to parse LLM output as JSON:", parseErr.message);
+      fs.writeFileSync(
+        OUTPUT_FILE_PATH,
+        JSON.stringify({ error: "Invalid JSON output", raw_output: content }, null, 2)
+      );
+      console.log(`Raw output saved for review at: ${OUTPUT_FILE_PATH}`);
     }
   } catch (err) {
-    console.error("Azure OpenAI request failed:", err);
-    res.status(500).json({ error: "LLM evaluation failed", details: err.message });
+    console.error("Azure OpenAI request failed:", err.message);
   }
-});
+}
 
-// Default port configuration
-const PORT = process.env.PORT || 8000;
-app.listen(PORT, () => {
-  console.log(`LLM Validator running on http://localhost:${PORT}`);
+async function main() {
+  await evaluateLLMs();
+}
+
+main().catch((err) => {
+  console.error("Unexpected error generating scores", err);
 });

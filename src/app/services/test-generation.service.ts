@@ -20,6 +20,12 @@ export interface GenerateTestsResponse {
   model: string;
 }
 
+export interface LlmEvaluationResponse {
+  success: boolean;
+  fileName: string;
+  evaluation: Record<string, number[]>; // key = model name, value = score array
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -50,14 +56,20 @@ export class TestGenerationService {
   /**
    * Save generated test file to disk
    */
-  saveTestFile(testFile: string, fileName?: string): Observable<{ success: boolean; filePath: string }> {
+  saveTestFile(testFile: string, modelId: string): Observable<{ success: boolean; filePath: string }> {
     return this.http.post<{ success: boolean; filePath: string }>(`${this.apiUrl}/save-test-file`, {
       testFile,
-      fileName: fileName || 'generated-api.test.js'
+      modelId,
     }).pipe(
       catchError(this.handleError)
     );
   }
+
+  // llm eval
+  evaluateLLM(fileName: string) {
+    return this.http.post<LlmEvaluationResponse>(`${this.apiUrl}/evaluate-llm`, { fileName });
+  }
+
 
   /**
    * Check if API server is running

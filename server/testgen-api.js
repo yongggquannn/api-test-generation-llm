@@ -172,6 +172,137 @@ async function generateJestTests(openapiSpec, client, config) {
   return response.choices[0].message.content;
 }
 
+// Evaluate generated test files using Azure OpenAI
+async function evaluateLLMModels(modelFileName) {
+  const OUTPUT_FILE_PATH = path.resolve("./llm_eval_scores.json");
+
+  // Detect model type from filename (case-insensitive)
+  let gpt_4 = null;
+  let gpt_5 = null;
+  let grok = null;
+  let o3_mini = null;
+
+  const filePath = path.resolve(`./${modelFileName}`);
+
+  try {
+    const fileContent = fs.readFileSync(filePath, "utf8");
+
+    // Assign based on filename
+    if (/gpt[-_]?4/i.test(modelFileName)) {
+      gpt_4 = fileContent;
+      console.log("✅ Detected model from filename: GPT-4");
+    } else if (/gpt[-_]?5/i.test(modelFileName)) {
+      gpt_5 = fileContent;
+      console.log("✅ Detected model from filename: GPT-5");
+    } else if (/grok/i.test(modelFileName)) {
+      grok = fileContent;
+      console.log("✅ Detected model from filename: Grok");
+    } else if (/o3[-_]?mini/i.test(modelFileName)) {
+      o3_mini = fileContent;
+      console.log("✅ Detected model from filename: o3-mini");
+    } else {
+      console.log("⚠️ Could not detect model type from filename");
+    }
+  } catch (err) {
+    console.error("❌ Failed to read test file:", err.message);
+    throw new Error("Missing or unreadable test file");
+  }
+
+  // Initialize Azure client
+  const client = new OpenAI({
+    apiKey: process.env.GPT41_API_KEY,
+    baseURL: `${process.env.GPT41_ENDPOINT}/openai/deployments/${process.env.GPT41_DEPLOYMENT}`,
+    defaultHeaders: { "api-key": process.env.GPT41_API_KEY },
+    defaultQuery: { "api-version": process.env.GPT41_API_VERSION },
+  });
+
+  // Build the evaluation prompt
+  const prompt = `
+  You are an expert QA evaluator.
+
+  You will receive several API test generation files produced by different LLMs:
+  GPT 4, GPT 5, Grok, and o3-mini.
+
+  Your task:
+  Evaluate ONLY the models that have a valid, non-empty test file provided below.
+  If a model’s file is missing, unreadable, or marked as "N/A", DO NOT assign any scores or include that model in the JSON output.
+
+  Use the following 10 standardized API testing metrics (1–5 scale):
+
+  1. Functional & Endpoint Coverage
+  2. Negative & Error Handling
+  3. Validation Accuracy (Schema / Data)
+  4. Authentication & Authorization Testing
+  5. Security Testing (SQLi, XSS, Payload Sanitization)
+  6. Performance & Rate Limiting
+  7. Integration / Workflow Scenarios
+  8. Overall Test Coverage
+  9. Schema Reuse & Maintainability
+  10. Response Validation & Consistency
+
+  Return your evaluation STRICTLY in valid JSON format.
+  Include only the models that have valid files.
+  Example formats:
+
+  If all 4 models have files:
+  {
+    "GPT 4": [scores],
+    "GPT 5": [scores],
+    "Grok": [scores],
+    "o3-mini": [scores]
+  }
+
+  If only one model file is available (e.g., GPT 5):
+  {
+    "GPT 5": [scores]
+  }
+
+  Model outputs:
+
+  GPT 4:
+  ${gpt_4}
+
+  GPT 5:
+  ${gpt_5}
+
+  Grok:
+  ${grok}
+
+  o3-mini:
+  ${o3_mini}
+
+  `;
+
+
+  console.log("🧠 Evaluating LLM-generated tests...");
+
+  const response = await client.chat.completions.create({
+    model: process.env.GPT41_DEPLOYMENT,
+    messages: [
+      { role: "system", content: "You are a helpful QA evaluator." },
+      { role: "user", content: prompt },
+    ],
+    temperature: 0.2,
+  });
+
+  const content = response.choices?.[0]?.message?.content?.trim();
+
+  try {
+    const result = JSON.parse(content);
+    fs.writeFileSync(OUTPUT_FILE_PATH, JSON.stringify(result, null, 2));
+    console.log(`✅ Evaluation results saved to ${OUTPUT_FILE_PATH}`);
+    return result;
+  } catch (err) {
+    console.error("⚠️ Failed to parse LLM output:", err.message);
+    fs.writeFileSync(
+      OUTPUT_FILE_PATH,
+      JSON.stringify({ error: "Invalid LLM output", raw_output: content }, null, 2)
+    );
+    return { error: "Invalid LLM output" };
+  }
+}
+
+
 // API Routes
 
 // Health check
@@ -249,14 +380,17 @@ app.post('/api/generate-tests', async (req, res) => {
 // Save test file to disk
 app.post('/api/save-test-file', async (req, res) => {
   try {
-    const { testFile, fileName } = req.body;
+    const { testFile, modelId } = req.body;
 
     if (!testFile) {
       return res.status(400).json({ error: 'Test file content is required' });
     }
 
     // Use provided filename or default
-    const testFileName = fileName || 'generated-api.test.js';
+    const config = modelConfigs[modelId];
+    console.log(`model id: ${config.name}`);
+    const safeModelName = config.name.replace(/\s+/g, '-').toLowerCase();
+    const testFileName = `generated-api-${safeModelName}.test.js`;
     const testFilePath = path.join(__dirname, '..', testFileName);
 
     // Write test file to disk
@@ -266,7 +400,7 @@ app.post('/api/save-test-file', async (req, res) => {
     res.json({
       success: true,
       filePath: testFileName, // Return relative path for Jest
-      absolutePath: testFilePath
+      absolutePath: testFilePath,
     });
 
   } catch (error) {
@@ -277,6 +411,31 @@ app.post('/api/save-test-file', async (req, res) => {
     });
   }
 });
+
+// Run LLM evaluation manually (for dashboard)
+app.post('/api/evaluate-llm', async (req, res) => {
+  try {
+    const { fileName } = req.body;
+    if (!fileName) {
+      return res.status(400).json({ error: 'fileName is required' });
+    }
+
+    console.log(`🧠 Running manual LLM evaluation for ${fileName}...`);
+    const results = await evaluateLLMModels(fileName);
+
+    res.json({ success: true,fileName, evaluation: results });
+  } catch (error) {
+    console.error('Error in LLM evaluation:', error);
+    res.status(500).json({
+      error: 'Failed to evaluate LLM models',
+      message: error.message
+    });
+  }
+});
+
+
+
+
 
 // Store mock server process
 let mockServerProcess = null;

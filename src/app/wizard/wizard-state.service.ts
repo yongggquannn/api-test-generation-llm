@@ -37,6 +37,7 @@ export class WizardStateService {
   generatedMockServerFile = signal<string | null>(null);
   testFilePath = signal<string>('generated-api.test.js'); // Default test file path
   isGenerating = signal(false);
+  modelId = signal<string | null>(null);
   // Signal to hold the list of *all* generated test cases (from LLM generation step)
   private generatedTestCases = signal<TestCase[]>([]);
   public getGeneratedTestCases = this.generatedTestCases.asReadonly();

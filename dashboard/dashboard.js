@@ -840,16 +840,16 @@ function renderLLMEvaluationChart(modelData = null) {
   if (!ctx) return;
 
   const labels = [
-    "Coverage Depth",
-    "Schema Validation",
-    "Error Handling",
-    "Performance",
-    "Security",
-    "Modularity",
-    "Readability",
-    "Execution Speed",
-    "Framework Compatibility",
-    "Ease of Extension"
+    "Functional & Endpoint Coverage",
+    "Negative & Error Handling",
+    "Validation Accuracy (Schema / Data)",
+    "Authentication & Authorization Testing",
+    "Security Testing (SQLi, XSS, Payload Sanitization)",
+    "Performance & Rate Limiting",
+    "Integration / Workflow Scenarios",
+    "Overall Test Coverage",
+    "Schema Reuse & Maintainability",
+    "Response Validation & Consistency"
   ];
 
   // Define color palette

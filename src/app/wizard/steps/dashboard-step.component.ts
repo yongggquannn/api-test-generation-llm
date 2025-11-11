@@ -14,10 +14,14 @@ import {
   TestExecutionService,
   TestReport,
 } from '../../services/test-execution.service';
+import { TestGenerationService } from '../../services/test-generation.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Chart, registerables } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
+
+
+
 
 // Register Chart.js components and plugins
 Chart.register(...registerables);
@@ -550,18 +554,28 @@ Chart.defaults.elements.bar.borderSkipped = false;
               <thead>
                 <tr>
                   <th>Model</th>
-                  <th>Technical (1–5)</th>
-                  <th>Practical (6–10)</th>
+                  <th>Technical (1-5)</th>
+                  <th>Practical (6-10)</th>
                   <th>Total (/100)</th>
                 </tr>
               </thead>
-              <tbody id="llmSummaryBody">
-                <tr>
-                  <td colspan="4" style="text-align: center; color: #6b7280;">
-                    Awaiting LLM output...
-                  </td>
+              <tbody *ngIf="llmWeightedSummary.length; else noData">
+                <tr *ngFor="let s of llmWeightedSummary">
+                  <td>{{ s.model }}</td>
+                  <td>{{ s.technical }}</td>
+                  <td>{{ s.practical }}</td>
+                  <td>{{ s.total }}</td>
                 </tr>
               </tbody>
+              <ng-template #noData>
+                <tbody>
+                  <tr>
+                    <td colspan="4" style="text-align: center; color: #6b7280;">
+                      Awaiting LLM output...
+                    </td>
+                  </tr>
+                </tbody>
+              </ng-template>
             </table>
           </div>
         </div>
@@ -586,83 +600,16 @@ Chart.defaults.elements.bar.borderSkipped = false;
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>1</td>
-                <td>Coverage Depth & Scenario Diversity</td>
-                <td>20%</td>
-                <td>
-                  Measures how thoroughly endpoints, CRUD, and edge cases are
-                  tested.
-                </td>
-              </tr>
-              <tr>
-                <td>2</td>
-                <td>Schema Validation & Assertion Robustness</td>
-                <td>15%</td>
-                <td>
-                  Assesses accuracy of response validation against schemas and
-                  assertions.
-                </td>
-              </tr>
-              <tr>
-                <td>3</td>
-                <td>Error Handling & Negative Testing</td>
-                <td>15%</td>
-                <td>
-                  Evaluates handling of invalid data, missing params, and
-                  unauthorized access.
-                </td>
-              </tr>
-              <tr>
-                <td>4</td>
-                <td>Performance & Response Metrics</td>
-                <td>10%</td>
-                <td>Examines timing, rate limits, and latency validation.</td>
-              </tr>
-              <tr>
-                <td>5</td>
-                <td>Security Edge Cases</td>
-                <td>10%</td>
-                <td>
-                  Checks inclusion of auth, injection, and data protection
-                  tests.
-                </td>
-              </tr>
-              <tr>
-                <td>6</td>
-                <td>Modularity & Maintainability</td>
-                <td>10%</td>
-                <td>Tests are structured with reusable, scalable design.</td>
-              </tr>
-              <tr>
-                <td>7</td>
-                <td>Readability & Clarity</td>
-                <td>5%</td>
-                <td>Assesses naming, comments, and overall code clarity.</td>
-              </tr>
-              <tr>
-                <td>8</td>
-                <td>Execution Speed / Efficiency</td>
-                <td>5%</td>
-                <td>Faster tests improve feedback loops in CI/CD.</td>
-              </tr>
-              <tr>
-                <td>9</td>
-                <td>Framework Compatibility</td>
-                <td>5%</td>
-                <td>
-                  Ensures tests run seamlessly in Jest or CI environments.
-                </td>
-              </tr>
-              <tr>
-                <td>10</td>
-                <td>Ease of Extension / Automation Integration</td>
-                <td>5%</td>
-                <td>
-                  Evaluates how easily new tests or LLM outputs can be
-                  integrated.
-                </td>
-              </tr>
+              <tr><td>1</td><td>Functional & Endpoint Coverage</td><td>20%</td><td>Measures how thoroughly API endpoints, parameters, and CRUD paths are tested.</td></tr>
+              <tr><td>2</td><td>Negative & Error Handling</td><td>10%</td><td>Validates system robustness when faced with malformed JSON, invalid payloads, or missing fields.</td></tr>
+              <tr><td>3</td><td>Validation Accuracy (Schema / Data)</td><td>10%</td><td>Ensures response payloads match OpenAPI/JSON schema and data constraints (Ajv, field types, enums).</td></tr>
+              <tr><td>4</td><td>Authentication & Authorization Testing</td><td>10%</td><td>Confirms endpoints enforce correct API-key / OAuth flows and reject unauthorized access.</td></tr>
+              <tr><td>5</td><td>Security Testing (SQLi, XSS, Payload Sanitization)</td><td>10%</td><td>Detects vulnerabilities such as injection, XSS, or large-payload denial risks.</td></tr>
+              <tr><td>6</td><td>Performance & Rate Limiting</td><td>10%</td><td>Evaluates latency, throughput, and 429-handling to maintain API reliability under load.</td></tr>
+              <tr><td>7</td><td>Integration / Workflow Scenarios</td><td>10%</td><td>Measures multi-step end-to-end process coverage (e.g., create → login → action).</td></tr>
+              <tr><td>8</td><td>Overall Test Coverage Metric</td><td>10%</td><td>Aggregated measure combining executed / total tests per endpoint.</td></tr>
+              <tr><td>9</td><td>Schema Reuse & Maintainability</td><td>5%</td><td>Checks modularity, code reuse (payload factories, Ajv schemas) and long-term maintainability.</td></tr>
+              <tr><td>10</td><td>Response Validation & Consistency</td><td>5%</td><td>Ensures correct headers, content-type, and absence of sensitive data.</td></tr>
             </tbody>
           </table>
           <p style="margin-top: 10px;">
@@ -1173,7 +1120,9 @@ export class DashboardStepComponent
   errorTypeChartRef!: ElementRef<HTMLCanvasElement>;
   @ViewChild('errorStatusChart')
   errorStatusChartRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('llmRadarChart') llmRadarChartRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('llmRadarChart') 
+  llmRadarChartRef!: ElementRef<HTMLCanvasElement>;
+  
 
   testReport = signal<TestReport | null>(null);
   isLoading = signal(false);
@@ -1187,6 +1136,15 @@ export class DashboardStepComponent
   page = signal(1);
   pageSize = 20;
   lastRun = signal('—');
+  llmWeightedSummary: {
+    model: string;
+    technical: number;
+    practical: number;
+    total: number;
+  }[] = [];
+  llmEvaluation: any = null;
+
+
 
   // Computed values
   totalTests = signal(0);
@@ -1230,7 +1188,8 @@ export class DashboardStepComponent
   constructor(
     private state: WizardStateService,
     private router: Router,
-    private testExecutionService: TestExecutionService
+    private testExecutionService: TestExecutionService,
+    private testGenerationService: TestGenerationService
   ) {}
 
   ngOnInit() {
@@ -1252,7 +1211,26 @@ export class DashboardStepComponent
     this.charts.clear();
   }
 
+  private loadLLMeval() {
+
+    const fileName = this.state.testFilePath()
+
+    this.testGenerationService.evaluateLLM(fileName).subscribe({
+      next: (res) => {
+        this.llmEvaluation = res.evaluation;
+        console.log(`✅ LLM Evaluation loaded for ${res.fileName}`, res.evaluation);
+      },
+      error: (err) => {
+        console.error('❌ Failed to fetch LLM evaluation', err);
+      }
+    });
+
+  }
+
+
   loadReport() {
+
+    this.loadLLMeval();
     this.isLoading.set(true);
     this.error.set(null);
 
@@ -1440,7 +1418,7 @@ export class DashboardStepComponent
         this.renderPerformanceMetrics(report);
       }
       if (this.activeTab === 'LLMEvaluation') {
-        this.renderLLMEvaluation();
+        this.renderLLMEvaluation(this.llmEvaluation);
       }
     }, 200);
   }
@@ -2161,135 +2139,122 @@ export class DashboardStepComponent
     }
   }
 
-  renderLLMEvaluation() {
-    // Build a simple LLM evaluation data vector derived from current test report
-    const report = this.testReport();
-    const scores = this.computeLLMEvalScores(report);
-    if (this.llmRadarChartRef) {
-      const ctx = this.llmRadarChartRef.nativeElement.getContext('2d');
-      if (ctx) {
-        // Make radar chart more visible
-        try {
-          (this.llmRadarChartRef.nativeElement as any).height = 420;
-        } catch {}
-        const existing = this.charts.get('llmRadar');
-        if (existing) existing.destroy();
-
-        const chart = new Chart(ctx, {
-          type: 'radar',
-          data: {
-            labels: [
-              'Coverage Depth',
-              'Schema Validation',
-              'Error Handling',
-              'Performance',
-              'Security',
-              'Modularity',
-              'Readability',
-              'Execution Speed',
-              'Framework Compatibility',
-              'Ease of Extension',
-            ],
-            datasets: [
-              {
-                label: 'Current Suite',
-                data: scores,
-                backgroundColor: 'rgba(52, 86, 139, 0.2)',
-                borderColor: 'rgba(52, 86, 139, 1)',
-                pointBackgroundColor: 'rgba(52, 86, 139, 1)',
-              },
-            ],
-          },
-          options: {
-            responsive: true,
-            plugins: {
-              legend: { position: 'top' },
-            },
-            scales: {
-              r: {
-                beginAtZero: true,
-                max: 5,
-              },
-            },
-          },
-        });
-
-        this.charts.set('llmRadar', chart);
-      }
+  renderLLMEvaluation(evalScores: Record<string, number[]>) {
+    if (!evalScores) {
+      console.warn("⚠️ No evaluation data available from backend.");
+      return;
     }
+
+    const labels = [
+      'Functional & Endpoint Coverage',
+      'Negative & Error Handling',
+      'Validation Accuracy (Schema / Data)',
+      'Authentication & Authorization Testing',
+      'Security Testing (SQLi, XSS, Payload Sanitization)',
+      'Performance & Rate Limiting',
+      'Integration / Workflow Scenarios',
+      'Overall Test Coverage',
+      'Schema Reuse & Maintainability',
+      'Response Validation & Consistency',
+    ];
+
+    if (!this.llmRadarChartRef) return;
+    const ctx = this.llmRadarChartRef.nativeElement.getContext('2d');
+    if (!ctx) return;
+
+    // Cleanup old chart if it exists
+    const existing = this.charts.get('llmRadar');
+    if (existing) existing.destroy();
+
+    const bgColors = [
+      'rgba(37, 99, 235, 0.2)',
+      'rgba(22, 163, 74, 0.2)',
+      'rgba(239, 68, 68, 0.2)',
+      'rgba(234, 179, 8, 0.2)',
+    ];
+    const borderColors = [
+      'rgba(37, 99, 235, 1)',
+      'rgba(22, 163, 74, 1)',
+      'rgba(239, 68, 68, 1)',
+      'rgba(234, 179, 8, 1)',
+    ];
+
+    const models = Object.keys(evalScores);
+    const datasets = models.map((model, idx) => ({
+      label: model,
+      data: evalScores[model],
+      backgroundColor: bgColors[idx % bgColors.length],
+      borderColor: borderColors[idx % borderColors.length],
+      pointBackgroundColor: borderColors[idx % borderColors.length],
+      fill: true,
+    }));
+
+    const chart = new Chart(ctx, {
+      type: 'radar',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'top' } },
+        scales: { r: { beginAtZero: true, max: 5 } },
+      },
+    });
+
+    this.charts.set('llmRadar', chart);
+    this.updateWeightedScoreSummary(evalScores);
+
   }
 
-  // Heuristic: generate 10 scores (0–5) based on current report, normalized
-  private computeLLMEvalScores(report: TestReport | null): number[] {
-    if (!report) return Array(10).fill(0);
-    const categories = report.categories || {};
-    const categoryCount = Object.keys(categories).length;
-    let total = 0,
-      passed = 0,
-      failed = 0,
-      skipped = 0;
-    const durations: number[] = [];
-    let codes4xx5xx = 0,
-      codes401403 = 0,
-      assertionFailed = 0,
-      testsWithFailures = 0;
-    Object.values(categories).forEach((subcats: any) => {
-      Object.values(subcats).forEach((subcat: any) => {
-        total +=
-          (subcat.passed || 0) + (subcat.failed || 0) + (subcat.skipped || 0);
-        passed += subcat.passed || 0;
-        failed += subcat.failed || 0;
-        skipped += subcat.skipped || 0;
-        (subcat.tests || []).forEach((t: any) => {
-          if (typeof t.duration === 'number') durations.push(t.duration);
-          if (t.status === 'failed') {
-            testsWithFailures++;
-            (t.failureMessages || []).forEach((msg: string) => {
-              if (/assert|expect\(received\)/i.test(msg)) assertionFailed++;
-              const m = msg.match(/\b(401|403|4\d\d|5\d\d)\b/);
-              if (m) {
-                const code = parseInt(m[1], 10);
-                if (code === 401 || code === 403) codes401403++;
-                if (code >= 400) codes4xx5xx++;
-              }
-            });
-          }
-        });
+
+
+  updateWeightedScoreSummary(evalScores: Record<string, number[]>) {
+    // Corresponding metric weights (sum = 100%)
+    const weights = [20, 15, 15, 10, 10, 10, 5, 5, 5, 5];
+
+    // Compute Technical (1–5) = 70% and Practical (6–10) = 30%
+    const technicalIndices = [0, 1, 2, 3, 4];
+    const practicalIndices = [5, 6, 7, 8, 9];
+
+    const summary: {
+      model: string;
+      technical: number;
+      practical: number;
+      total: number;
+    }[] = [];
+
+    for (const model in evalScores) {
+      const scores = evalScores[model];
+
+      // Weighted technical score
+      const technical = technicalIndices.reduce(
+        (acc, i) => acc + scores[i] * (weights[i] / 100),
+        0
+      );
+
+      // Weighted practical score
+      const practical = practicalIndices.reduce(
+        (acc, i) => acc + scores[i] * (weights[i] / 100),
+        0
+      );
+
+      const total = (technical + practical) * 20; // Convert 0–5 weighted scale to /100
+
+      summary.push({
+        model,
+        technical: Number((technical * 20).toFixed(1)), // scale /100
+        practical: Number((practical * 20).toFixed(1)),
+        total: Number(total.toFixed(1)),
       });
-    });
-    const passRate = total > 0 ? passed / total : 0;
-    const avgDur = durations.length
-      ? durations.reduce((a, b) => a + b, 0) / durations.length
-      : 0;
-    // Normalize helpers
-    const toScore = (v: number, max: number) =>
-      Math.max(0, Math.min(5, (v / max) * 5));
-    const invScore = (v: number, max: number) =>
-      Math.max(0, Math.min(5, (1 - v / max) * 5));
-    // Scores
-    const coverageDepth = toScore(categoryCount, 12); // assume 12+ categories is max depth
-    const schemaValidation = invScore(assertionFailed, Math.max(1, total)); // fewer assertion fails better
-    const errorHandling = toScore(codes4xx5xx, Math.max(1, total / 2)); // having some 4xx/5xx covered
-    const performance = invScore(avgDur, 1000); // faster is better, cap at 1s
-    const security = toScore(codes401403, 10); // presence of 401/403 scenarios
-    const modularity = 3; // neutral baseline (no code-level signal here)
-    const readability = 3;
-    const executionSpeed = toScore(passRate, 1); // higher pass → generally faster flow
-    const frameworkCompat = 4; // assuming jest env
-    const easeExtension = 3;
-    return [
-      Math.round(coverageDepth),
-      Math.round(schemaValidation),
-      Math.round(errorHandling),
-      Math.round(performance),
-      Math.round(security),
-      modularity,
-      readability,
-      Math.round(executionSpeed),
-      frameworkCompat,
-      easeExtension,
-    ];
+    }
+
+    // Sort models by total descending (optional)
+    summary.sort((a, b) => b.total - a.total);
+
+    // Bind to your template
+    this.llmWeightedSummary = summary;
   }
+
+
+
 
   openTab(tab: string) {
     this.activeTab = tab;
@@ -2333,7 +2298,7 @@ export class DashboardStepComponent
       } else if (tab === 'PerformanceMetrics') {
         this.renderPerformanceMetrics(report);
       } else if (tab === 'LLMEvaluation') {
-        this.renderLLMEvaluation();
+        this.renderLLMEvaluation(this.llmEvaluation);
       }
     }, 100);
   }
