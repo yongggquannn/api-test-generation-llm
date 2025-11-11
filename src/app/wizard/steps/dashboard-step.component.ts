@@ -447,7 +447,7 @@ Chart.defaults.elements.bar.borderSkipped = false;
         <!-- Assertions Section -->
         @if (selectedAPISection === 'assertions') {
         <div class="card assertions-card" style="margin-top: 14px;">
-          <h4 style="margin: 0 0 12px 0;">Assertions (Passed vs Failed)</h4>
+          <h4 style="margin: 0 0 4px 0;">Assertions (Passed vs Failed)</h4>
           <div class="assertions-chart-wrapper">
             <canvas #assertionsChart></canvas>
           </div>
@@ -1235,7 +1235,6 @@ export class DashboardStepComponent
 
   ngOnInit() {
     this.loadReport();
-    // Default to Performance Metrics main tab on first load for better UX
     this.activeTab = 'Overview';
   }
 
@@ -1820,11 +1819,10 @@ export class DashboardStepComponent
         responsive: true,
         maintainAspectRatio: false,
         layout: {
-          layout: {
-            padding: { top: 60, bottom: 60, left: 60, right: 60 },
-          },
+          padding: { top: 0, bottom: 0, left: 0, right: 0 },
         },
         cutout: '65%',
+        radius: '85%',
         plugins: {
           legend: {
             position: 'top',
@@ -1832,7 +1830,8 @@ export class DashboardStepComponent
               boxWidth: 14,
               color: '#1e293b',
               font: { size: 13, weight: 'normal' },
-              padding: 12,
+              padding: 20,
+              height: 20,
             },
           },
           datalabels: {
