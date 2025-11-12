@@ -82,10 +82,11 @@ The Jest tests must:
  Include cache validation tests ('ETag', 'If-Modified-Since' headers).
  Assert that throttled requests return appropriate error messages.
 
- Important: Mock server rate limits should be environment-aware to avoid false test failures:
- - Use high limits in test mode: `const RATE_LIMIT_MAX = process.env.NODE_ENV === 'test' ? 10000 : 20;`
- - Only dedicated rate limiting stress tests should expect 429 responses
- - Normal functional tests should not be blocked by rate limiting
+ Important: Avoid false 429s during normal tests:
+ - Rate limiting MUST be disabled in test mode (`NODE_ENV=test`).
+ - Limiter MUST be opt-in via `ENABLE_RATE_LIMIT=true`.
+ - Scope limiter per-route; do NOT add a global `app.use(rateLimitMiddleware)`.
+ - Only dedicated rate-limiting tests should expect 429; all other tests must not be throttled.
 
  8. Security & Edge Cases
 
@@ -163,9 +164,26 @@ The mock server must:
    const PORT = process.env.MOCK_PORT || 3001;
    const BASE_PATH = '/v1'; // or from OpenAPI spec
    const API_KEY_DEFAULT = 'test-api-key'; // fallback for testing
-   const RATE_LIMIT_MAX = process.env.NODE_ENV === 'test' ? 10000 : 20;
+   const IS_TEST_ENV = process.env.NODE_ENV === 'test';
+   const ENABLE_RATE_LIMIT = process.env.ENABLE_RATE_LIMIT === 'true';
+   const RATE_LIMIT_MAX = Number(process.env.RATE_LIMIT_MAX || (IS_TEST_ENV ? 10000 : 20));
    ```
    - Make rate limits, logging, and other behaviors configurable via environment variables
+   - Implement a route-scoped, opt-in rate limiter that is disabled during tests:
+   ```js
+   let requestCount = 0;
+   function rateLimitMiddleware(req, res, next) {
+     if (!ENABLE_RATE_LIMIT || IS_TEST_ENV) return next();
+     requestCount++;
+     if (requestCount > RATE_LIMIT_MAX) {
+       return res.status(429).json({ code: 429, message: 'Too Many Requests' });
+     }
+     next();
+   }
+   // Apply only to the intended endpoint(s), e.g.:
+   app.get(`${BASE_PATH}/pets`, rateLimitMiddleware, (req, res) => { /* ... */ });
+   // Do NOT use app.use(rateLimitMiddleware) globally
+   ```
 
 2. **Endpoint Implementation**
    - Implement ALL endpoints from the OpenAPI specification
@@ -266,7 +284,7 @@ Before generating the code, verify these critical requirements are met:
 
 **Mock Server Must Have:**
 - [ ] Error middleware that catches malformed JSON (SyntaxError handler)
-- [ ] Environment-aware rate limiting (high limits in test mode)
+- [ ] Rate limiting disabled in test mode and only enabled when `ENABLE_RATE_LIMIT=true`
 - [ ] Strict field validation that rejects ANY fields not in OpenAPI schema
 - [ ] Security validation function that rejects SQL injection patterns
 - [ ] Security validation function that rejects XSS patterns (script tags, onerror, etc.)
