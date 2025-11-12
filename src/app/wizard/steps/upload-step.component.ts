@@ -518,7 +518,7 @@ import { CommonModule } from '@angular/common';
         padding: 10px 24px;
         border-radius: 8px;
         border: none;
-        background: #6366f1;
+        background: #10b981;
         color: #ffffff;
         font-size: 1rem;
         font-weight: 500;
@@ -527,7 +527,8 @@ import { CommonModule } from '@angular/common';
       }
 
       .continue-btn:hover:not(:disabled) {
-        background: #4f46e5;
+        background: #059669;
+        border-color: #059669;
       }
 
       .continue-btn:disabled {

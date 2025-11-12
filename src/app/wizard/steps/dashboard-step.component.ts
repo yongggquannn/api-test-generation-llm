@@ -20,9 +20,6 @@ import { FormsModule } from '@angular/forms';
 import { Chart, registerables } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 
-
-
-
 // Register Chart.js components and plugins
 Chart.register(...registerables);
 Chart.register(ChartDataLabels);
@@ -600,16 +597,96 @@ Chart.defaults.elements.bar.borderSkipped = false;
               </tr>
             </thead>
             <tbody>
-              <tr><td>1</td><td>Functional & Endpoint Coverage</td><td>20%</td><td>Measures how thoroughly API endpoints, parameters, and CRUD paths are tested.</td></tr>
-              <tr><td>2</td><td>Negative & Error Handling</td><td>10%</td><td>Validates system robustness when faced with malformed JSON, invalid payloads, or missing fields.</td></tr>
-              <tr><td>3</td><td>Validation Accuracy (Schema / Data)</td><td>10%</td><td>Ensures response payloads match OpenAPI/JSON schema and data constraints (Ajv, field types, enums).</td></tr>
-              <tr><td>4</td><td>Authentication & Authorization Testing</td><td>10%</td><td>Confirms endpoints enforce correct API-key / OAuth flows and reject unauthorized access.</td></tr>
-              <tr><td>5</td><td>Security Testing (SQLi, XSS, Payload Sanitization)</td><td>10%</td><td>Detects vulnerabilities such as injection, XSS, or large-payload denial risks.</td></tr>
-              <tr><td>6</td><td>Performance & Rate Limiting</td><td>10%</td><td>Evaluates latency, throughput, and 429-handling to maintain API reliability under load.</td></tr>
-              <tr><td>7</td><td>Integration / Workflow Scenarios</td><td>10%</td><td>Measures multi-step end-to-end process coverage (e.g., create → login → action).</td></tr>
-              <tr><td>8</td><td>Overall Test Coverage Metric</td><td>10%</td><td>Aggregated measure combining executed / total tests per endpoint.</td></tr>
-              <tr><td>9</td><td>Schema Reuse & Maintainability</td><td>5%</td><td>Checks modularity, code reuse (payload factories, Ajv schemas) and long-term maintainability.</td></tr>
-              <tr><td>10</td><td>Response Validation & Consistency</td><td>5%</td><td>Ensures correct headers, content-type, and absence of sensitive data.</td></tr>
+              <tr>
+                <td>1</td>
+                <td>Functional & Endpoint Coverage</td>
+                <td>20%</td>
+                <td>
+                  Measures how thoroughly API endpoints, parameters, and CRUD
+                  paths are tested.
+                </td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td>Negative & Error Handling</td>
+                <td>10%</td>
+                <td>
+                  Validates system robustness when faced with malformed JSON,
+                  invalid payloads, or missing fields.
+                </td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td>Validation Accuracy (Schema / Data)</td>
+                <td>10%</td>
+                <td>
+                  Ensures response payloads match OpenAPI/JSON schema and data
+                  constraints (Ajv, field types, enums).
+                </td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td>Authentication & Authorization Testing</td>
+                <td>10%</td>
+                <td>
+                  Confirms endpoints enforce correct API-key / OAuth flows and
+                  reject unauthorized access.
+                </td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td>Security Testing (SQLi, XSS, Payload Sanitization)</td>
+                <td>10%</td>
+                <td>
+                  Detects vulnerabilities such as injection, XSS, or
+                  large-payload denial risks.
+                </td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td>Performance & Rate Limiting</td>
+                <td>10%</td>
+                <td>
+                  Evaluates latency, throughput, and 429-handling to maintain
+                  API reliability under load.
+                </td>
+              </tr>
+              <tr>
+                <td>7</td>
+                <td>Integration / Workflow Scenarios</td>
+                <td>10%</td>
+                <td>
+                  Measures multi-step end-to-end process coverage (e.g., create
+                  → login → action).
+                </td>
+              </tr>
+              <tr>
+                <td>8</td>
+                <td>Overall Test Coverage Metric</td>
+                <td>10%</td>
+                <td>
+                  Aggregated measure combining executed / total tests per
+                  endpoint.
+                </td>
+              </tr>
+              <tr>
+                <td>9</td>
+                <td>Schema Reuse & Maintainability</td>
+                <td>5%</td>
+                <td>
+                  Checks modularity, code reuse (payload factories, Ajv schemas)
+                  and long-term maintainability.
+                </td>
+              </tr>
+              <tr>
+                <td>10</td>
+                <td>Response Validation & Consistency</td>
+                <td>5%</td>
+                <td>
+                  Ensures correct headers, content-type, and absence of
+                  sensitive data.
+                </td>
+              </tr>
             </tbody>
           </table>
           <p style="margin-top: 10px;">
@@ -1120,9 +1197,8 @@ export class DashboardStepComponent
   errorTypeChartRef!: ElementRef<HTMLCanvasElement>;
   @ViewChild('errorStatusChart')
   errorStatusChartRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('llmRadarChart') 
+  @ViewChild('llmRadarChart')
   llmRadarChartRef!: ElementRef<HTMLCanvasElement>;
-  
 
   testReport = signal<TestReport | null>(null);
   isLoading = signal(false);
@@ -1143,8 +1219,6 @@ export class DashboardStepComponent
     total: number;
   }[] = [];
   llmEvaluation: any = null;
-
-
 
   // Computed values
   totalTests = signal(0);
@@ -1212,24 +1286,23 @@ export class DashboardStepComponent
   }
 
   private loadLLMeval() {
-
-    const fileName = this.state.testFilePath()
+    const fileName = this.state.testFilePath();
 
     this.testGenerationService.evaluateLLM(fileName).subscribe({
       next: (res) => {
         this.llmEvaluation = res.evaluation;
-        console.log(`✅ LLM Evaluation loaded for ${res.fileName}`, res.evaluation);
+        console.log(
+          `✅ LLM Evaluation loaded for ${res.fileName}`,
+          res.evaluation
+        );
       },
       error: (err) => {
         console.error('❌ Failed to fetch LLM evaluation', err);
-      }
+      },
     });
-
   }
 
-
   loadReport() {
-
     this.loadLLMeval();
     this.isLoading.set(true);
     this.error.set(null);
@@ -2141,7 +2214,7 @@ export class DashboardStepComponent
 
   renderLLMEvaluation(evalScores: Record<string, number[]>) {
     if (!evalScores) {
-      console.warn("⚠️ No evaluation data available from backend.");
+      console.warn('⚠️ No evaluation data available from backend.');
       return;
     }
 
@@ -2201,10 +2274,7 @@ export class DashboardStepComponent
 
     this.charts.set('llmRadar', chart);
     this.updateWeightedScoreSummary(evalScores);
-
   }
-
-
 
   updateWeightedScoreSummary(evalScores: Record<string, number[]>) {
     // Corresponding metric weights (sum = 100%)
@@ -2252,9 +2322,6 @@ export class DashboardStepComponent
     // Bind to your template
     this.llmWeightedSummary = summary;
   }
-
-
-
 
   openTab(tab: string) {
     this.activeTab = tab;

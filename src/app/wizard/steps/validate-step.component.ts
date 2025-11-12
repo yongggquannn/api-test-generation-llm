@@ -426,7 +426,7 @@ interface ConfigSummary {
         padding: 10px 24px;
         border-radius: 8px;
         border: none;
-        background: #6366f1;
+        background: #10b981;
         color: #ffffff;
         font-size: 1rem;
         font-weight: 500;
@@ -435,7 +435,8 @@ interface ConfigSummary {
       }
 
       .btn-primary:hover:not(:disabled) {
-        background: #4f46e5;
+        background: #059669;
+        border-color: #059669;
       }
 
       .btn-primary:disabled {

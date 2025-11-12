@@ -1,0 +1,613 @@
+{
+  "summary": {
+    "totalTests": 62,
+    "passed": 55,
+    "failed": 7,
+    "skipped": 0,
+    "totalExecutionTime": 887,
+    "totalTestTime": 153,
+    "averageTimePerTest": 2.467741935483871
+  },
+  "categories": {
+    "Functional & Endpoint Coverage": {
+      "Positive test cases": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets GET /pets should return 200 and a list of pets",
+            "status": "passed",
+            "duration": 17,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Domain-specific endpoints": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets GET /pets should filter pets by status and category",
+            "status": "passed",
+            "duration": 12,
+            "failureMessages": []
+          },
+          {
+            "title": "/users/login should login user and return token, expiry with headers",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          }
+        ]
+      },
+      "CRUD operations (POST)": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets POST /pets should create a new pet and return 201 and valid schema",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          },
+          {
+            "title": "/users should create user and return 201",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      },
+      "CRUD operations (GET)": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets/{petId} GET /pets/{petId} should return pet details and correct schema",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          }
+        ]
+      },
+      "CRUD operations (PUT)": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets/{petId} PUT /pets/{petId} should update an existing pet",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      },
+      "CRUD operations (DELETE)": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets/{petId} DELETE /pets/{petId} should delete pet by id",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Validation Rules": {
+      "Payload size & pagination limits": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets GET /pets should return 400 for invalid limit (over 100)",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Invalid enum values": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets GET /pets should return 400 for malformed query param",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets POST /pets should reject invalid enum value",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} PUT /pets/{petId} should reject invalid enum value",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Invalid request bodies or headers": {
+        "passed": 7,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets POST /pets should reject missing required fields",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} GET /pets/{petId} should return 400 for invalid ID (string)",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} PUT /pets/{petId} should return 400 for invalid ID",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} DELETE /pets/{petId} should return 400 for invalid pet ID",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/users should reject missing required fields",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/users/login should return 400 for invalid username/password",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/users/login should reject malformed params",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Unexpected or extra fields": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets POST /pets should reject extra/unexpected fields",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} PUT /pets/{petId} should reject extra/unexpected fields",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/users should reject extra/unexpected fields",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Performance & Rate Limiting": {
+      "Rate limiting": {
+        "passed": 1,
+        "failed": 2,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets GET /pets should enforce rate limiting with 429",
+            "status": "failed",
+            "duration": 8,
+            "failureMessages": [
+              "Error: expect(received).toBe(expected) // Object.is equality Expected: true Received: false at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api-gpt-4.1.test.js:267:49) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+            ]
+          },
+          {
+            "title": "/users/login should enforce rate limiting for login endpoint",
+            "status": "failed",
+            "duration": 9,
+            "failureMessages": [
+              "Error: expect(received).toBe(expected) // Object.is equality Expected: true Received: false at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api-gpt-4.1.test.js:806:45) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+            ]
+          },
+          {
+            "title": "Edge cases and performance should NOT rate limit when ENABLE_RATE_LIMIT is false and NODE_ENV=test",
+            "status": "passed",
+            "duration": 10,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Cache validation (ETag, If-Modified-Since)": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "Edge cases and performance should validate ETag/If-Modified-Since (cache)",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Authentication & Authorization": {
+      "Missing credentials": {
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets GET /pets should return 401 when missing authentication",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets POST /pets should return 401 when missing authentication headers",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} GET /pets/{petId} should return 401 if missing authentication",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} PUT /pets/{petId} should return 401 when missing authentication",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} DELETE /pets/{petId} should return 401 if missing authentication",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Incorrect authentication type": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets GET /pets should return 403 when using incorrect auth type",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Expired tokens": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets POST /pets should return 401 with expired token",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "Error: expect(received).toContain(expected) // indexOf Expected value: 201 Received array: [401, 403] at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api-gpt-4.1.test.js:446:26) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+            ]
+          }
+        ]
+      }
+    },
+    "Negative & Error Handling": {
+      "Unsupported HTTP methods (PATCH, HEAD)": {
+        "passed": 3,
+        "failed": 3,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets GET /pets should return 405 for unsupported HTTP methods",
+            "status": "failed",
+            "duration": 2,
+            "failureMessages": [
+              "Error: expect(received).toContain(expected) // indexOf Expected value: 200 Received array: [405, 501] at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api-gpt-4.1.test.js:297:26) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+            ]
+          },
+          {
+            "title": "/pets/{petId} GET /pets/{petId} should return 405 for unsupported HTTP methods",
+            "status": "failed",
+            "duration": 2,
+            "failureMessages": [
+              "Error: expect(received).toContain(expected) // indexOf Expected value: 200 Received array: [405, 501] at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api-gpt-4.1.test.js:514:25) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+            ]
+          },
+          {
+            "title": "/pets/{petId} DELETE /pets/{petId} should return 405 for unsupported HTTP methods",
+            "status": "failed",
+            "duration": 2,
+            "failureMessages": [
+              "Error: expect(received).toContain(expected) // indexOf Expected value: 200 Received array: [405, 501] at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api-gpt-4.1.test.js:671:25) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+            ]
+          },
+          {
+            "title": "/users should return 405 for unsupported methods",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/users/login should return 405 for unsupported HTTP methods",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "Edge cases and performance should return 405 for unsupported methods on collection endpoints",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Unsupported content types": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets POST /pets should reject unsupported content type",
+            "status": "passed",
+            "duration": 0,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} PUT /pets/{petId} should return 415 for unsupported content type",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/users should return 415 for unsupported content type",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Malformed JSON payloads": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets POST /pets should reject malformed JSON",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/users should return 400 for malformed JSON",
+            "status": "passed",
+            "duration": 0,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Invalid request bodies or headers": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets/{petId} GET /pets/{petId} should return 404 for non-existent pet",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} PUT /pets/{petId} should return 404 for non-existent pet",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} DELETE /pets/{petId} should return 404 for non-existent pet",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Security & Edge Cases": {
+      "SQL injection": {
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets POST /pets should reject SQL injection payloads",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} PUT /pets/{petId} should reject SQL injection payloads",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/users should reject SQL injection/xss",
+            "status": "passed",
+            "duration": 4,
+            "failureMessages": []
+          },
+          {
+            "title": "/users/login should reject SQL/XSS in username",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          }
+        ]
+      },
+      "XSS payloads": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets POST /pets should reject XSS payloads",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} PUT /pets/{petId} should reject XSS payloads",
+            "status": "passed",
+            "duration": 6,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Large or deeply nested JSON payloads": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets POST /pets should reject large/deeply nested JSON payloads",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "Edge cases and performance should fail with 400/422 for deeply nested/large JSON",
+            "status": "passed",
+            "duration": 4,
+            "failureMessages": []
+          }
+        ]
+      },
+      "CORS and CSRF handling": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "Edge cases and performance should support CORS headers",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "Edge cases and performance should reject CSRF tokens and cookies from unknown origins",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Missing or invalid Content-Type headers": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "Edge cases and performance should reject missing Content-Type header on POST",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Response Validation": {
+      "Sensitive data checks": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "Edge cases and performance should not expose sensitive data",
+            "status": "passed",
+            "duration": 4,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Structure & Maintainability": {
+      "Test grouping (smoke, regression)": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "SMOKE /pets regression SMOKE: GET /pets returns valid objects",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Integration & Workflow Scenarios": {
+      "Multi-step user workflows": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "Workflow scenarios User places order for a pet",
+            "status": "failed",
+            "duration": 3,
+            "failureMessages": [
+              "Error: expect(received).toBe(expected) // Object.is equality Expected: true Received: false at Object.<anonymous> (/Users/lershuan/Downloads/Capstone30/generated-api-gpt-4.1.test.js:962:56) at processTicksAndRejections (node:internal/process/task_queues:103:5)"
+            ]
+          }
+        ]
+      },
+      "Rollback or recovery scenarios": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "Workflow scenarios order is rolled back if pet creation fails",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      }
+    }
+  }
+}
