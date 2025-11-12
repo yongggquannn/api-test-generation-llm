@@ -249,6 +249,8 @@ async function evaluateLLMModels(modelFileName) {
   let gpt_5 = null;
   let grok = null;
   let o3_mini = null;
+  let detectedModelName = null;
+  let detectedModelContent = null;
 
   const filePath = path.resolve(`./${modelFileName}`);
 
@@ -258,15 +260,23 @@ async function evaluateLLMModels(modelFileName) {
     // Assign based on filename
     if (/gpt[-_]?4/i.test(modelFileName)) {
       gpt_4 = fileContent;
+      detectedModelName = "GPT 4";
+      detectedModelContent = fileContent;
       console.log("✅ Detected model from filename: GPT-4");
     } else if (/gpt[-_]?5/i.test(modelFileName)) {
       gpt_5 = fileContent;
+      detectedModelName = "GPT 5";
+      detectedModelContent = fileContent;
       console.log("✅ Detected model from filename: GPT-5");
     } else if (/grok/i.test(modelFileName)) {
       grok = fileContent;
+      detectedModelName = "Grok";
+      detectedModelContent = fileContent;
       console.log("✅ Detected model from filename: Grok");
     } else if (/o3[-_]?mini/i.test(modelFileName)) {
       o3_mini = fileContent;
+      detectedModelName = "o3-mini";
+      detectedModelContent = fileContent;
       console.log("✅ Detected model from filename: o3-mini");
     } else {
       console.log("⚠️ Could not detect model type from filename");
@@ -284,62 +294,47 @@ async function evaluateLLMModels(modelFileName) {
     defaultQuery: { "api-version": process.env.GPT41_API_VERSION },
   });
 
-  // Build the evaluation prompt
-  const prompt = `
-  You are an expert QA evaluator.
+  // Build the evaluation prompt for ONLY the detected model
+  let prompt;
+  if (detectedModelName && detectedModelContent) {
+    prompt = `
+You are an expert QA evaluator.
+Evaluate the following API test generation output produced by the model "${detectedModelName}".
+Score the model across the ten standardized API testing metrics below (1–5 scale, 5 = excellent, 1 = poor):
 
-  You will receive several API test generation files produced by different LLMs:
-  GPT 4, GPT 5, Grok, and o3-mini.
+1. Functional & Endpoint Coverage
+2. Negative & Error Handling
+3. Validation Accuracy (Schema / Data)
+4. Authentication & Authorization Testing
+5. Security Testing (SQLi, XSS, Payload Sanitization)
+6. Performance & Rate Limiting
+7. Integration / Workflow Scenarios
+8. Overall Test Coverage
+9. Schema Reuse & Maintainability
+10. Response Validation & Consistency
 
-  Your task:
-  Evaluate ONLY the models that have a valid, non-empty test file provided below.
-  If a model’s file is missing, unreadable, or marked as "N/A", DO NOT assign any scores or include that model in the JSON output.
+Return STRICTLY raw JSON only, valid for JSON.parse, with no code fences, comments, or trailing commas.
+Output format:
+{
+  "${detectedModelName}": [scores]
+}
 
-  Use the following 10 standardized API testing metrics (1–5 scale):
+Model output to evaluate for ${detectedModelName}:
+${detectedModelContent}
+`;
+  } else {
+    // Fallback: evaluate the single available file without a known model name
+    const fallbackName = "Detected Model";
+    const fallbackContent = gpt_4 || gpt_5 || grok || o3_mini || "";
+    prompt = `
+You are an expert QA evaluator.
+Evaluate this single API test generation output and score across ten metrics (1–5 scale).
+Return JSON only in the form { "${fallbackName}": [scores] }.
 
-  1. Functional & Endpoint Coverage
-  2. Negative & Error Handling
-  3. Validation Accuracy (Schema / Data)
-  4. Authentication & Authorization Testing
-  5. Security Testing (SQLi, XSS, Payload Sanitization)
-  6. Performance & Rate Limiting
-  7. Integration / Workflow Scenarios
-  8. Overall Test Coverage
-  9. Schema Reuse & Maintainability
-  10. Response Validation & Consistency
-
-  Return your evaluation STRICTLY as raw JSON only. Do not include code fences, prose, or explanations. The JSON MUST be valid and parseable with JSON.parse. Do NOT include any comments (no // or /* */), and do NOT include trailing commas.
-  Include only the models that have valid files.
-  Example formats:
-
-  If all 4 models have files:
-  {
-    "GPT 4": [scores],
-    "GPT 5": [scores],
-    "Grok": [scores],
-    "o3-mini": [scores]
+Output:
+${fallbackContent}
+`;
   }
-
-  If only one model file is available (e.g., GPT 5):
-  {
-    "GPT 5": [scores]
-  }
-
-  Model outputs:
-
-  GPT 4:
-  ${gpt_4}
-
-  GPT 5:
-  ${gpt_5}
-
-  Grok:
-  ${grok}
-
-  o3-mini:
-  ${o3_mini}
-
-  `;
 
 
   console.log("🧠 Evaluating LLM-generated tests...");
