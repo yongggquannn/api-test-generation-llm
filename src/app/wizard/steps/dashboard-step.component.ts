@@ -140,21 +140,29 @@ Chart.defaults.elements.bar.borderSkipped = false;
           </div>
 
           <!-- Card 2: Test Results -->
-          <div class="card">
-            <h4 style="margin: 0 0 8px 0">Test Results</h4>
-            <div class="kpi">
+          <div class="card test-results">
+            <h4>Test Results</h4>
+
+            <!-- Total -->
+            <div class="kpi total">
               <h3>Total</h3>
               <div class="value">{{ totalTests() }}</div>
             </div>
-            <div class="kpi" style="color: #28a745;">
+
+            <!-- Passed -->
+            <div class="kpi passed">
               <h3>Passed</h3>
               <div class="value">{{ totalPassed() }}</div>
             </div>
-            <div class="kpi" style="color: #dc3545;">
+
+            <!-- Failed -->
+            <div class="kpi failed">
               <h3>Failed</h3>
               <div class="value">{{ totalFailed() }}</div>
             </div>
-            <div class="kpi" style="color: #ffc107;">
+
+            <!-- Skipped -->
+            <div class="kpi skipped">
               <h3>Skipped</h3>
               <div class="value">{{ totalSkipped() }}</div>
             </div>
@@ -804,6 +812,99 @@ Chart.defaults.elements.bar.borderSkipped = false;
         --danger: #ef4444;
         --warning: #f59e0b;
         --glass: rgba(255, 255, 255, 0.6);
+      }
+      .card.test-results {
+        padding: 16px 20px;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+        transition: box-shadow 0.2s ease;
+      }
+
+      .card.test-results:hover {
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+      }
+
+      .card.test-results h4 {
+        margin: 0 0 8px 0;
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #000; /* Match "Execution Time" - pure black */
+      }
+
+      .kpi {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 0 10px 12px; /* Restored left padding offset */
+        border-left: 3px solid transparent; /* Keep border structure */
+        transition: all 0.2s ease;
+      }
+
+      .kpi h3 {
+        font-size: 0.95rem;
+        font-weight: 500;
+        margin: 0;
+        color: #666;
+      }
+
+      .kpi .value {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #222;
+      }
+
+      /* TOTAL — most prominent */
+      .kpi.total {
+        padding-bottom: 14px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid #e8e8e8;
+      }
+
+      .kpi.total h3 {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #222;
+      }
+
+      .kpi.total .value {
+        font-size: 1.8rem;
+        font-weight: 700;
+        color: #000;
+      }
+
+      /* Status rows with subtle left border */
+      .kpi.passed {
+        border-left-color: rgba(40, 167, 69, 0.2);
+      }
+      .kpi.passed h3 {
+        color: #666;
+      }
+      .kpi.passed .value {
+        color: #28a745;
+        font-weight: 600;
+      }
+
+      .kpi.failed {
+        border-left-color: rgba(220, 53, 69, 0.2);
+      }
+      .kpi.failed h3 {
+        color: #666;
+      }
+      .kpi.failed .value {
+        color: #dc3545;
+        font-weight: 600;
+      }
+
+      .kpi.skipped {
+        border-left-color: rgba(255, 193, 7, 0.2);
+      }
+      .kpi.skipped h3 {
+        color: #666;
+      }
+      .kpi.skipped .value {
+        color: #f59e0b;
+        font-weight: 600;
       }
 
       .dashboard-container {
