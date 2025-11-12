@@ -17,6 +17,14 @@ interface ParsedTestCase {
   subcategory?: string;
 }
 
+interface GroupedTestCases {
+  category: string;
+  subcategories: {
+    name: string;
+    tests: ParsedTestCase[];
+  }[];
+}
+
 @Component({
   selector: 'app-test-runner-step',
   standalone: true,
@@ -35,27 +43,75 @@ interface ParsedTestCase {
         <div class="selection-controls">
           <button (click)="selectAll()">Select All</button>
           <button (click)="deselectAll()">Deselect All</button>
+          <button (click)="expandAll()">Expand All</button>
+          <button (click)="collapseAll()">Collapse All</button>
           <span class="selection-count">
             {{ selectedCount() }} of {{ testCases().length }} selected
           </span>
         </div>
 
-        <div class="test-list">
-          @for (test of testCases(); track test.name) {
-          <div class="test-item">
-            <label>
-              <input
-                type="checkbox"
-                [(ngModel)]="test.selected"
-                (change)="updateSelectedCount()"
-              />
-              <span class="test-name">{{ test.name }}</span>
-              @if (test.category) {
-              <span class="test-category"
-                >{{ test.category }} / {{ test.subcategory }}</span
+        <div class="grouped-test-list">
+          @for (group of groupedTestCases(); track group.category) {
+          <div class="category-group">
+            <div class="category-header" (click)="toggleCategory(group.category)">
+              <span class="expand-icon">
+                {{ isCategoryExpanded(group.category) ? '▼' : '▶' }}
+              </span>
+              <span class="category-title">{{ group.category }}</span>
+              <span class="category-stats">
+                {{ getCategorySelectedCount(group) }} / {{ getCategoryTestCount(group) }} selected
+              </span>
+              <button
+                class="category-action"
+                (click)="selectAllInCategory(group.category); $event.stopPropagation()"
+                title="Select all in category"
               >
+                Select All
+              </button>
+              <button
+                class="category-action"
+                (click)="deselectAllInCategory(group.category); $event.stopPropagation()"
+                title="Deselect all in category"
+              >
+                Deselect All
+              </button>
+            </div>
+
+            @if (isCategoryExpanded(group.category)) {
+            <div class="subcategories-container">
+              @for (subcategory of group.subcategories; track subcategory.name) {
+              <div class="subcategory-group">
+                <div
+                  class="subcategory-header"
+                  (click)="toggleSubcategory(group.category + '-' + subcategory.name)"
+                >
+                  <span class="expand-icon">
+                    {{ isSubcategoryExpanded(group.category + '-' + subcategory.name) ? '▼' : '▶' }}
+                  </span>
+                  <span class="subcategory-title">{{ subcategory.name }}</span>
+                  <span class="test-count">{{ subcategory.tests.length }} tests</span>
+                </div>
+
+                @if (isSubcategoryExpanded(group.category + '-' + subcategory.name)) {
+                <div class="tests-container">
+                  @for (test of subcategory.tests; track test.name) {
+                  <div class="test-item">
+                    <label>
+                      <input
+                        type="checkbox"
+                        [(ngModel)]="test.selected"
+                        (change)="onTestToggle()"
+                      />
+                      <span class="test-name">{{ test.name }}</span>
+                    </label>
+                  </div>
+                  }
+                </div>
+                }
+              </div>
               }
-            </label>
+            </div>
+            }
           </div>
           }
         </div>
@@ -199,6 +255,7 @@ interface ParsedTestCase {
         gap: 12px;
         margin-bottom: 16px;
         align-items: center;
+        flex-wrap: wrap;
       }
 
       .selection-count {
@@ -207,17 +264,130 @@ interface ParsedTestCase {
         color: #666;
       }
 
-      .test-list {
+      .grouped-test-list {
         border: 1px solid #ddd;
         border-radius: 8px;
-        max-height: 400px;
+        max-height: 500px;
         overflow-y: auto;
         background: white;
       }
 
+      .category-group {
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .category-group:last-child {
+        border-bottom: none;
+      }
+
+      .category-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px;
+        background: #f9fafb;
+        cursor: pointer;
+        transition: background 0.2s;
+        font-weight: 600;
+        user-select: none;
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .category-header:hover {
+        background: #f3f4f6;
+      }
+
+      .expand-icon {
+        font-size: 12px;
+        color: #6b7280;
+        width: 16px;
+        display: inline-block;
+      }
+
+      .category-title {
+        font-size: 15px;
+        color: #374151;
+      }
+
+      .category-stats {
+        font-size: 13px;
+        color: #6b7280;
+        font-weight: 500;
+      }
+
+      .category-action {
+        padding: 4px 12px;
+        font-size: 12px;
+        border: 1px solid #d1d5db;
+        background: white;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .category-action:hover {
+        background: #f9fafb;
+        border-color: #9ca3af;
+      }
+
+      .category-action:first-of-type {
+        margin-left: auto;
+      }
+
+      .category-action + .category-action {
+        margin-left: 8px;
+      }
+
+      .subcategories-container {
+        background: #ffffff;
+      }
+
+      .subcategory-group {
+        border-bottom: 1px solid #f3f4f6;
+      }
+
+      .subcategory-group:last-child {
+        border-bottom: none;
+      }
+
+      .subcategory-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 16px 12px 32px;
+        background: #fafbfc;
+        cursor: pointer;
+        transition: background 0.2s;
+        user-select: none;
+      }
+
+      .subcategory-header:hover {
+        background: #f3f4f6;
+      }
+
+      .subcategory-title {
+        font-weight: 500;
+        color: #4b5563;
+        font-size: 14px;
+      }
+
+      .test-count {
+        margin-left: auto;
+        font-size: 12px;
+        color: #6b7280;
+        background: #e5e7eb;
+        padding: 2px 8px;
+        border-radius: 12px;
+      }
+
+      .tests-container {
+        background: white;
+        padding: 4px 0;
+      }
+
       .test-item {
-        padding: 12px 16px;
-        border-bottom: 1px solid #eee;
+        padding: 10px 16px 10px 60px;
+        border-bottom: 1px solid #f9fafb;
       }
 
       .test-item:last-child {
@@ -232,21 +402,14 @@ interface ParsedTestCase {
       }
 
       .test-item input[type='checkbox'] {
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
       }
 
       .test-name {
         flex: 1;
-        font-size: 14px;
-      }
-
-      .test-category {
-        font-size: 12px;
-        color: #666;
-        background: #f3f4f6;
-        padding: 2px 8px;
-        border-radius: 4px;
+        font-size: 13px;
+        color: #374151;
       }
 
       .run-controls {
@@ -519,12 +682,15 @@ interface ParsedTestCase {
 })
 export class TestRunnerStepComponent implements OnInit {
   testCases = signal<ParsedTestCase[]>([]);
+  groupedTestCases = signal<GroupedTestCases[]>([]);
   categorization = signal<TestCategory[]>([]);
   testReport = signal<TestReport | null>(null);
   isRunning = signal(false);
   isLoadingTests = signal(false);
   selectedCount = signal(0);
   error = signal<string | null>(null);
+  expandedCategories = signal(new Set<string>());
+  expandedSubcategories = signal(new Set<string>());
 
   constructor(
     private wizardState: WizardStateService,
@@ -537,7 +703,7 @@ export class TestRunnerStepComponent implements OnInit {
     this.loadTestCases();
   }
 
-  loadTestCases() {
+  async loadTestCases() {
     this.isLoadingTests.set(true);
     const testFile = this.wizardState.generatedTestFile();
 
@@ -556,18 +722,89 @@ export class TestRunnerStepComponent implements OnInit {
       }));
 
       this.testCases.set(cases);
-      this.updateSelectedCount();
 
-      // Categorize tests if we have the OpenAPI spec
+      // Wait for categorization before showing tests
       const spec = this.wizardState.getUpload();
       if (spec && spec.rawText) {
-        this.categorizeTests(spec.rawText, testFile);
+        await this.categorizeTestsSync(spec.rawText, testFile);
       }
+
+      // Update counts and grouping after categorization is complete
+      this.updateSelectedCount();
+      this.updateGroupedTests();
     } catch (err) {
       this.error.set('Failed to parse test cases: ' + (err as Error).message);
     } finally {
       this.isLoadingTests.set(false);
     }
+  }
+
+  updateGroupedTests() {
+    const tests = this.testCases();
+    const grouped = new Map<string, Map<string, ParsedTestCase[]>>();
+
+    tests.forEach(test => {
+      const category = test.category || 'Uncategorized';
+      const subcategory = test.subcategory || 'General';
+
+      if (!grouped.has(category)) {
+        grouped.set(category, new Map());
+      }
+
+      const subcategories = grouped.get(category)!;
+      if (!subcategories.has(subcategory)) {
+        subcategories.set(subcategory, []);
+      }
+
+      subcategories.get(subcategory)!.push(test);
+    });
+
+    const result: GroupedTestCases[] = Array.from(grouped.entries()).map(([category, subcategories]) => ({
+      category,
+      subcategories: Array.from(subcategories.entries()).map(([name, tests]) => ({
+        name,
+        tests
+      }))
+    }));
+
+    this.groupedTestCases.set(result);
+  }
+
+  categorizeTestsSync(openapiSpec: string, testCases: string): Promise<void> {
+    return new Promise((resolve) => {
+      this.testExecutionService
+        .categorizeTests({
+          openapiSpec,
+          testCases,
+        })
+        .subscribe({
+          next: (categories) => {
+            this.categorization.set(categories);
+
+            // Update test cases with categories
+            const updated = this.testCases().map((tc) => {
+              const cat = categories.find(
+                (c) => tc.name.includes(c.title) || c.title.includes(tc.name)
+              );
+              if (cat) {
+                return {
+                  ...tc,
+                  category: cat.category,
+                  subcategory: cat.subcategory,
+                };
+              }
+              return tc;
+            });
+            this.testCases.set(updated);
+            resolve();
+          },
+          error: (err) => {
+            console.warn('Failed to categorize tests:', err);
+            // Continue without categorization even if it fails
+            resolve();
+          },
+        });
+    });
   }
 
   categorizeTests(openapiSpec: string, testCases: string) {
@@ -595,6 +832,7 @@ export class TestRunnerStepComponent implements OnInit {
             return tc;
           });
           this.testCases.set(updated);
+          this.updateGroupedTests();
         },
         error: (err) => {
           console.warn('Failed to categorize tests:', err);
@@ -603,21 +841,105 @@ export class TestRunnerStepComponent implements OnInit {
       });
   }
 
+  toggleCategory(category: string) {
+    const current = new Set(this.expandedCategories());
+    if (current.has(category)) {
+      current.delete(category);
+    } else {
+      current.add(category);
+    }
+    this.expandedCategories.set(current);
+  }
+
+  toggleSubcategory(key: string) {
+    const current = new Set(this.expandedSubcategories());
+    if (current.has(key)) {
+      current.delete(key);
+    } else {
+      current.add(key);
+    }
+    this.expandedSubcategories.set(current);
+  }
+
+  isCategoryExpanded(category: string): boolean {
+    return this.expandedCategories().has(category);
+  }
+
+  isSubcategoryExpanded(key: string): boolean {
+    return this.expandedSubcategories().has(key);
+  }
+
+  expandAll() {
+    const categories = new Set<string>();
+    const subcategories = new Set<string>();
+
+    this.groupedTestCases().forEach(group => {
+      categories.add(group.category);
+      group.subcategories.forEach(sub => {
+        subcategories.add(group.category + '-' + sub.name);
+      });
+    });
+
+    this.expandedCategories.set(categories);
+    this.expandedSubcategories.set(subcategories);
+  }
+
+  collapseAll() {
+    this.expandedCategories.set(new Set());
+    this.expandedSubcategories.set(new Set());
+  }
+
+  getCategoryTestCount(group: GroupedTestCases): number {
+    return group.subcategories.reduce((sum, sub) => sum + sub.tests.length, 0);
+  }
+
+  getCategorySelectedCount(group: GroupedTestCases): number {
+    return group.subcategories.reduce(
+      (sum, sub) => sum + sub.tests.filter(t => t.selected).length,
+      0
+    );
+  }
+
+  selectAllInCategory(category: string) {
+    const updated = this.testCases().map(tc =>
+      tc.category === category ? { ...tc, selected: true } : tc
+    );
+    this.testCases.set(updated);
+    this.updateSelectedCount();
+    this.updateGroupedTests();
+  }
+
+  deselectAllInCategory(category: string) {
+    const updated = this.testCases().map(tc =>
+      tc.category === category ? { ...tc, selected: false } : tc
+    );
+    this.testCases.set(updated);
+    this.updateSelectedCount();
+    this.updateGroupedTests();
+  }
+
   selectAll() {
     const updated = this.testCases().map((tc) => ({ ...tc, selected: true }));
     this.testCases.set(updated);
     this.updateSelectedCount();
+    this.updateGroupedTests();
   }
 
   deselectAll() {
     const updated = this.testCases().map((tc) => ({ ...tc, selected: false }));
     this.testCases.set(updated);
     this.updateSelectedCount();
+    this.updateGroupedTests();
   }
 
   updateSelectedCount() {
     const count = this.testCases().filter((tc) => tc.selected).length;
     this.selectedCount.set(count);
+  }
+
+  onTestToggle() {
+    this.updateSelectedCount();
+    this.updateGroupedTests();
   }
 
   runSelectedTests() {
