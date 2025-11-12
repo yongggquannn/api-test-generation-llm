@@ -24,41 +24,41 @@ import ChartDataLabels from 'chartjs-plugin-datalabels';
 Chart.register(...registerables);
 Chart.register(ChartDataLabels);
 
-// Set global Chart.js defaults to match the HTML dashboard
-// Note: These defaults are for bar charts. Pie/doughnut charts will override these settings.
+const resolveNumericValue = (ctx: any) => {
+  const raw = ctx?.dataset?.data?.[ctx?.dataIndex];
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : 0;
+  }
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const parsed = parseFloat(raw);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+};
+
 Chart.defaults.set('plugins.datalabels', {
   display: true,
-  color: (ctx: any) => {
-    const color = ctx.dataset.backgroundColor;
-    // Handle both array and single color cases
-    if (Array.isArray(color)) {
-      return color[ctx.dataIndex] === '#ef4444' ||
-        color[ctx.dataIndex] === '#dc2626'
-        ? '#ffffff'
-        : '#1e293b';
-    }
-    return color === '#ef4444' || color === '#dc2626' ? '#ffffff' : '#1e293b';
-  },
+  color: '#0f172a',
   anchor: 'end',
-  align: (ctx: any) => {
-    // Only apply this logic for charts with y-axis (bar charts)
-    const yScale = ctx.chart.scales?.y;
-    if (!yScale || typeof yScale.max === 'undefined') return 'end';
-    const value = ctx.dataset.data[ctx.dataIndex];
-    return value > yScale.max * 0.9 ? 'start' : 'end';
-  },
-  offset: 4,
+  align: 'top', // place label above bar
+  offset: 6, // small padding
+  clamp: true, // keeps label visible near chart top
+  clip: false,
   font: { weight: '600', size: 11 },
   formatter: (value: any) => {
-    // Default formatter for bar charts - just show the value
-    return value === 0 || value === null ? '' : value;
+    const numeric =
+      typeof value === 'number'
+        ? value
+        : typeof value === 'string'
+        ? parseFloat(value)
+        : NaN;
+    return Number.isFinite(numeric) && numeric > 0 ? numeric.toString() : '';
   },
 });
 
 Chart.defaults.set('layout', { padding: { top: 20 } });
 Chart.defaults.elements.bar.borderRadius = 6;
 Chart.defaults.elements.bar.borderSkipped = false;
-
 @Component({
   standalone: true,
   selector: 'app-dashboard-step',
@@ -180,7 +180,16 @@ Chart.defaults.elements.bar.borderSkipped = false;
 
         <div class="card" style="margin-top: 14px;">
           <h3 style="margin: 0 0 8px 0">Pass / Fail by Category</h3>
-          <canvas #overviewChart height="140"></canvas>
+          <div class="chart-container bar-chart">
+            <canvas
+              #overviewChart
+              height="140"
+              [class.chart-canvas-hidden]="overviewHasData() === false"
+            ></canvas>
+            @if (overviewHasData() === false) {
+            <div class="chart-placeholder">{{ noDataMessage }}</div>
+            }
+          </div>
           <div class="legend" style="margin-top: 10px;">
             <div>
               <span class="dot" style="background: #28a745"></span>Passed
@@ -414,7 +423,16 @@ Chart.defaults.elements.bar.borderSkipped = false;
         @if (selectedAPISection === 'endpointPerf') {
         <div class="card" style="margin-top: 14px;">
           <h4 style="margin: 0">Endpoint-wise Performance Comparison</h4>
-          <canvas #endpointPerfChart height="160"></canvas>
+          <div class="chart-container bar-chart">
+            <canvas
+              #endpointPerfChart
+              height="160"
+              [class.chart-canvas-hidden]="endpointPerfHasData() === false"
+            ></canvas>
+            @if (endpointPerfHasData() === false) {
+            <div class="chart-placeholder">{{ noDataMessage }}</div>
+            }
+          </div>
           <div class="sub">
             Average execution time per endpoint, if timing data exists.
           </div>
@@ -428,7 +446,16 @@ Chart.defaults.elements.bar.borderSkipped = false;
             <h4 style="margin: 0">
               Method Type pass rate (GET/POST/PUT/DELETE)
             </h4>
-            <canvas #methodPassChart height="120"></canvas>
+            <div class="chart-container bar-chart">
+              <canvas
+                #methodPassChart
+                height="120"
+                [class.chart-canvas-hidden]="methodPassHasData() === false"
+              ></canvas>
+              @if (methodPassHasData() === false) {
+              <div class="chart-placeholder">{{ noDataMessage }}</div>
+              }
+            </div>
           </div>
           <div class="card">
             <h4 style="margin: 0">Counts</h4>
@@ -449,8 +476,14 @@ Chart.defaults.elements.bar.borderSkipped = false;
         @if (selectedAPISection === 'assertions') {
         <div class="card assertions-card" style="margin-top: 14px;">
           <h4 style="margin: 0 0 4px 0;">Assertions (Passed vs Failed)</h4>
-          <div class="assertions-chart-wrapper">
-            <canvas #assertionsChart></canvas>
+          <div class="assertions-chart-wrapper chart-container">
+            <canvas
+              #assertionsChart
+              [class.chart-canvas-hidden]="assertionsHasData() === false"
+            ></canvas>
+            @if (assertionsHasData() === false) {
+            <div class="chart-placeholder">{{ noDataMessage }}</div>
+            }
           </div>
           <p class="sub" style="margin-top: 12px;">
             Counts derived from <code>failureMessages</code> presence (no
@@ -463,7 +496,16 @@ Chart.defaults.elements.bar.borderSkipped = false;
         @if (selectedAPISection === 'topFailed') {
         <div class="card" style="margin-top: 14px;">
           <h4 style="margin: 0">Top Failed Endpoints (By Frequency)</h4>
-          <canvas #topFailedChart height="160"></canvas>
+          <div class="chart-container bar-chart">
+            <canvas
+              #topFailedChart
+              height="160"
+              [class.chart-canvas-hidden]="topFailedHasData() === false"
+            ></canvas>
+            @if (topFailedHasData() === false) {
+            <div class="chart-placeholder">{{ noDataMessage }}</div>
+            }
+          </div>
           <div class="sub">Ranked by failure count.</div>
         </div>
         }
@@ -492,17 +534,35 @@ Chart.defaults.elements.bar.borderSkipped = false;
 
         <!-- Main Metrics -->
         @if (activePerfTab === 'PerfMain') {
-        <div class="grid" style="margin-top: 12px;">
+        <div class="grid grid-two" style="margin-top: 12px;">
           <div class="card">
             <h4>Status Code Breakdown</h4>
-            <canvas #statusCodeChart height="160"></canvas>
+            <div class="chart-container bar-chart">
+              <canvas
+                #statusCodeChart
+                height="160"
+                [class.chart-canvas-hidden]="statusCodeHasData() === false"
+              ></canvas>
+              @if (statusCodeHasData() === false) {
+              <div class="chart-placeholder">{{ noDataMessage }}</div>
+              }
+            </div>
             <div class="sub">
-              Distribution of 2xx / 4xx / 5xx responses from test runs.
+              Distribution of observed HTTP status codes from recent test runs.
             </div>
           </div>
           <div class="card">
             <h4>Response Time Distribution</h4>
-            <canvas #responseTimeChart height="160"></canvas>
+            <div class="chart-container bar-chart">
+              <canvas
+                #responseTimeChart
+                height="160"
+                [class.chart-canvas-hidden]="responseTimeHasData() === false"
+              ></canvas>
+              @if (responseTimeHasData() === false) {
+              <div class="chart-placeholder">{{ noDataMessage }}</div>
+              }
+            </div>
             <div class="sub">
               Avg / min / max and 95th percentile by endpoint.
             </div>
@@ -512,14 +572,32 @@ Chart.defaults.elements.bar.borderSkipped = false;
 
         <!-- Error Insights -->
         @if (activePerfTab === 'ErrorInsightsSub') {
-        <div class="grid" style="margin-top: 12px;">
+        <div class="grid grid-two" style="margin-top: 12px;">
           <div class="card">
             <h4>Common Failure Reasons</h4>
-            <canvas #errorTypeChart height="150"></canvas>
+            <div class="chart-container bar-chart">
+              <canvas
+                #errorTypeChart
+                height="170"
+                [class.chart-canvas-hidden]="errorTypeHasData() === false"
+              ></canvas>
+              @if (errorTypeHasData() === false) {
+              <div class="chart-placeholder">{{ noDataMessage }}</div>
+              }
+            </div>
           </div>
           <div class="card">
             <h4>Error Status Code Distribution</h4>
-            <canvas #errorStatusChart height="150"></canvas>
+            <div class="chart-container pie-chart">
+              <canvas
+                #errorStatusChart
+                height="170"
+                [class.chart-canvas-hidden]="errorStatusHasData() === false"
+              ></canvas>
+              @if (errorStatusHasData() === false) {
+              <div class="chart-placeholder">{{ noDataMessage }}</div>
+              }
+            </div>
           </div>
         </div>
         <div id="errorDetails" style="margin-top: 20px;"></div>
@@ -543,7 +621,15 @@ Chart.defaults.elements.bar.borderSkipped = false;
         <div class="grid" style="margin-top: 14px;">
           <div class="card" style="grid-column: span 2;">
             <h4 style="margin-bottom: 8px;">Model Comparison Radar Chart</h4>
-            <canvas #llmRadarChart></canvas>
+            <div class="chart-container radar-chart">
+              <canvas
+                #llmRadarChart
+                [class.chart-canvas-hidden]="llmRadarHasData() === false"
+              ></canvas>
+              @if (llmRadarHasData() === false) {
+              <div class="chart-placeholder">{{ noDataMessage }}</div>
+              }
+            </div>
           </div>
           <div class="card">
             <h4 style="margin-bottom: 8px;">Weighted Score Summary</h4>
@@ -807,6 +893,11 @@ Chart.defaults.elements.bar.borderSkipped = false;
         grid-template-columns: repeat(3, 1fr);
         gap: 20px;
         width: 100%;
+        align-items: stretch;
+      }
+
+      .grid.grid-two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
       .card {
@@ -814,6 +905,57 @@ Chart.defaults.elements.bar.borderSkipped = false;
         border-radius: 12px;
         padding: 16px;
         box-shadow: 0 6px 20px rgba(12, 18, 36, 0.04);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .chart-container {
+        position: relative;
+        flex: 1;
+        min-height: 200px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .chart-container.bar-chart {
+        min-height: 260px;
+      }
+
+      .chart-container.pie-chart {
+        min-height: 230px;
+      }
+
+      .chart-container.radar-chart {
+        min-height: 360px;
+      }
+
+      .chart-container canvas {
+        width: 100% !important;
+        height: 100% !important;
+      }
+
+      .chart-canvas-hidden {
+        display: none !important;
+      }
+
+      .chart-placeholder {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px;
+        border: 1px dashed #cbd5f5;
+        border-radius: 12px;
+        background: rgba(248, 250, 252, 0.88);
+        color: #0f172a;
+        font-weight: 600;
+        font-size: 14px;
+        line-height: 1.4;
+        pointer-events: none;
       }
 
       .overview-card-large {
@@ -1247,14 +1389,21 @@ export class DashboardStepComponent
     'Invalid Response': 0,
     'Schema Validation Failed': 0,
   });
-  errorCodeCounts = signal<{ [key: number]: number }>({
-    400: 0,
-    401: 0,
-    403: 0,
-    404: 0,
-    422: 0,
-    500: 0,
-  });
+  errorCodeCounts = signal<Record<number, number>>({});
+
+  readonly noDataMessage =
+    '✅ No errors detected — dashboard loaded successfully';
+
+  overviewHasData = signal<boolean | null>(null);
+  endpointPerfHasData = signal<boolean | null>(null);
+  methodPassHasData = signal<boolean | null>(null);
+  assertionsHasData = signal<boolean | null>(null);
+  topFailedHasData = signal<boolean | null>(null);
+  statusCodeHasData = signal<boolean | null>(null);
+  responseTimeHasData = signal<boolean | null>(null);
+  errorTypeHasData = signal<boolean | null>(null);
+  errorStatusHasData = signal<boolean | null>(null);
+  llmRadarHasData = signal<boolean | null>(null);
 
   // Chart instances
   private charts: Map<string, Chart | null> = new Map();
@@ -1363,6 +1512,7 @@ export class DashboardStepComponent
   }
 
   processReport(report: TestReport) {
+    this.resetChartStates();
     const categories = report.categories || {};
     const categoryNames = Object.keys(categories);
 
@@ -1439,39 +1589,111 @@ export class DashboardStepComponent
       'Invalid Response': 0,
       'Schema Validation Failed': 0,
     };
-    const errorCodes: { [key: number]: number } = {
-      400: 0,
-      401: 0,
-      403: 0,
-      404: 0,
-      422: 0,
-      500: 0,
-    };
+
+    const errorCodes: Record<number, number> = {};
+    const seenTests = new Set<string>(); // track unique test titles to avoid double count
+
     Object.values(categories).forEach((subcats: any) => {
       Object.values(subcats).forEach((subcat: any) => {
         (subcat.tests || []).forEach((test: any) => {
+          // Skip if already processed this test (avoid duplicates)
+          if (seenTests.has(test.title)) return;
+          seenTests.add(test.title);
+
+          if (test.status === 'failed' || test.status === 'passed') {
+            console.log('[Test Sample]', test.title, test.status);
+          }
+
+          // Collect possible status code candidates
+          const statusCandidates: Array<number | string | undefined> = [
+            test.statusCode,
+            test.httpStatus,
+            test.httpStatusCode,
+            test.responseStatus,
+            test?.response?.status,
+            test?.response?.statusCode,
+            test?.metadata?.statusCode,
+          ];
+
+          // Extract 3-digit HTTP codes from title (e.g. "returns 401")
+          const titleMatch = test?.title?.match(/\b\d{3}\b/);
+          if (titleMatch) {
+            statusCandidates.push(Number(titleMatch[0]));
+          }
+
+          // Find the first valid numeric candidate
+          const firstValid = statusCandidates
+            .map((c) => (typeof c === 'number' ? c : parseInt(String(c), 10)))
+            .find((n) => Number.isFinite(n));
+
+          // Only count failed tests ONCE
           if (test.status === 'failed') {
-            (test.failureMessages || []).forEach((msg: string) => {
-              if (/assert|expect\(received\)/i.test(msg)) {
-                reasonCounts['Assertion Failed']++;
-              }
-              if (/invalid/i.test(msg)) {
-                reasonCounts['Invalid Response']++;
-              }
-              if (/schema validation/i.test(msg)) {
-                reasonCounts['Schema Validation Failed']++;
-              }
-              const m = msg.match(/\b(400|401|403|404|422|500)\b/);
-              if (m) {
-                errorCodes[parseInt(m[1] as string, 10)]++;
-              }
-            });
+            if (firstValid) {
+              errorCodes[firstValid] = (errorCodes[firstValid] || 0) + 1;
+            } else {
+              errorCodes[0] = (errorCodes[0] || 0) + 1;
+            }
+          }
+
+          // Categorize failure reason
+          if (test.status === 'failed') {
+            // Merge all messages into one to prevent multi-counting
+            const allMessages = (test.failureMessages || [])
+              .join(' ')
+              .toLowerCase();
+
+            if (
+              allMessages.includes('assert') ||
+              allMessages.includes('expect')
+            ) {
+              reasonCounts['Assertion Failed']++;
+            } else if (
+              allMessages.includes('invalid') ||
+              allMessages.includes('unexpected') ||
+              allMessages.includes('error')
+            ) {
+              reasonCounts['Invalid Response']++;
+            } else if (
+              allMessages.includes('schema') ||
+              allMessages.includes('validation')
+            ) {
+              reasonCounts['Schema Validation Failed']++;
+            } else {
+              reasonCounts['Invalid Response']++;
+            }
           }
         });
       });
     });
+
     this.errorReasonCounts.set(reasonCounts);
     this.errorCodeCounts.set(errorCodes);
+    console.log('[errorCodeCounts set]', this.errorCodeCounts());
+    // --- DEBUG COUNTS CHECK (inserted before chart rendering) ---
+    console.log('[Overview Totals]', {
+      totalTests: this.totalTests(),
+      totalPassed: this.totalPassed(),
+      totalFailed: this.totalFailed(),
+      totalSkipped: this.totalSkipped(),
+      accuracy: this.accuracy(),
+    });
+
+    console.log('[Error Code Totals]', {
+      totalErrorCodes: Object.values(this.errorCodeCounts()).reduce(
+        (a, b) => a + b,
+        0
+      ),
+      details: this.errorCodeCounts(),
+    });
+
+    console.log('[Error Reason Totals]', {
+      totalReasons: Object.values(this.errorReasonCounts()).reduce(
+        (a, b) => a + b,
+        0
+      ),
+      details: this.errorReasonCounts(),
+    });
+    // --- END DEBUG ---
 
     // Render charts after a short delay to ensure view is ready
     setTimeout(() => {
@@ -1494,6 +1716,19 @@ export class DashboardStepComponent
         this.renderLLMEvaluation(this.llmEvaluation);
       }
     }, 200);
+  }
+
+  private resetChartStates() {
+    this.overviewHasData.set(null);
+    this.endpointPerfHasData.set(null);
+    this.methodPassHasData.set(null);
+    this.assertionsHasData.set(null);
+    this.topFailedHasData.set(null);
+    this.statusCodeHasData.set(null);
+    this.responseTimeHasData.set(null);
+    this.errorTypeHasData.set(null);
+    this.errorStatusHasData.set(null);
+    this.llmRadarHasData.set(null);
   }
 
   analyzeAPITests(categories: any) {
@@ -1551,32 +1786,70 @@ export class DashboardStepComponent
     failed: number[],
     skipped: number[]
   ) {
-    if (!this.overviewChartRef) return;
+    const existing = this.charts.get('overview');
 
+    // ✅ Fix: ensure numeric values (avoid false "no error" placeholder)
+    const numericPassed = passed.map((v) => Number(v) || 0);
+    const numericFailed = failed.map((v) => Number(v) || 0);
+    const numericSkipped = skipped.map((v) => Number(v) || 0);
+
+    // ✅ Aggregate totals
+    const totalPassed = numericPassed.reduce((a, b) => a + b, 0);
+    const totalFailed = numericFailed.reduce((a, b) => a + b, 0);
+    const totalSkipped = numericSkipped.reduce((a, b) => a + b, 0);
+
+    const labels = ['Passed', 'Failed', 'Skipped'];
+    const values = [totalPassed, totalFailed, totalSkipped];
+
+    const hasData = values.some((v) => Number(v) > 0);
+    this.overviewHasData.set(hasData);
+    if (!hasData) {
+      if (existing) existing.destroy();
+      this.charts.delete('overview');
+      return;
+    }
+
+    if (!this.overviewChartRef) return;
     const ctx = this.overviewChartRef.nativeElement.getContext('2d');
     if (!ctx) return;
-
-    // Destroy existing chart
-    const existing = this.charts.get('overview');
-    if (existing) {
-      existing.destroy();
-    }
+    if (existing) existing.destroy();
 
     const chart = new Chart(ctx, {
       type: 'bar',
       data: {
-        labels: categories,
+        labels,
         datasets: [
-          { label: 'Passed', data: passed, backgroundColor: '#28a745' },
-          { label: 'Failed', data: failed, backgroundColor: '#dc3545' },
-          { label: 'Skipped', data: skipped, backgroundColor: '#ffc107' },
+          {
+            label: 'Number of Tests',
+            data: values,
+            backgroundColor: ['#28a745', '#dc3545', '#ffc107'],
+            borderRadius: 8,
+          },
         ],
       },
       options: {
         responsive: true,
+        maintainAspectRatio: false,
         plugins: {
-          legend: { position: 'top' },
-          datalabels: { display: false },
+          legend: { display: false },
+          datalabels: {
+            align: 'top',
+            anchor: 'end',
+            offset: 6,
+            clamp: true,
+            color: '#0f172a',
+            font: { weight: 'bold', size: 12 },
+          },
+        },
+        scales: {
+          x: {
+            title: { display: true, text: 'Result Category' },
+          },
+          y: {
+            beginAtZero: true,
+            title: { display: true, text: 'Number of Tests' },
+            ticks: { precision: 0 },
+          },
         },
       },
       plugins: [ChartDataLabels],
@@ -1682,9 +1955,6 @@ export class DashboardStepComponent
     const ctx = this.endpointPerfChartRef.nativeElement.getContext('2d');
     if (!ctx) return;
 
-    const existing = this.charts.get('endpointPerf');
-    if (existing) existing.destroy();
-
     const labels: string[] = [];
     const avgDurations: number[] = [];
     const passRates: number[] = [];
@@ -1704,6 +1974,19 @@ export class DashboardStepComponent
       const pr = total > 0 ? Math.round((data.passed / total) * 100) : 0;
       passRates.push(pr);
     });
+
+    const existing = this.charts.get('endpointPerf');
+    const combined = [...avgDurations, ...passRates];
+    const hasData =
+      labels.length > 0 && combined.some((value) => Number(value) > 0);
+    this.endpointPerfHasData.set(hasData);
+    if (!hasData) {
+      if (existing) existing.destroy();
+      this.charts.delete('endpointPerf');
+      return;
+    }
+
+    if (existing) existing.destroy();
 
     const chart = new Chart(ctx, {
       type: 'bar',
@@ -1726,10 +2009,10 @@ export class DashboardStepComponent
       },
       options: {
         responsive: true,
+        maintainAspectRatio: false,
         plugins: {
           legend: { position: 'top' },
-          // Disable datalabels for speed on this chart
-          datalabels: { display: false },
+          datalabels: { display: true },
         },
         scales: {
           y: { beginAtZero: true, title: { display: true, text: 'ms' } },
@@ -1752,9 +2035,6 @@ export class DashboardStepComponent
     if (!this.methodPassChartRef) return;
     const ctx = this.methodPassChartRef.nativeElement.getContext('2d');
     if (!ctx) return;
-
-    const existing = this.charts.get('methodPass');
-    if (existing) existing.destroy();
 
     const order = ['GET', 'POST', 'PUT', 'DELETE', 'OTHER'];
     const labels: string[] = [];
@@ -1784,6 +2064,30 @@ export class DashboardStepComponent
       OTHER: '#64748b', // slate
     };
 
+    const methodCountsData = labels.map((method, i) => ({
+      method,
+      passed: passCounts[i],
+      failed: failCounts[i],
+      passRate: passPercents[i],
+    }));
+    this.methodCounts.set(methodCountsData);
+
+    const totals = labels.map((method) => {
+      const data = methodsMap[method] || { passed: 0, failed: 0, skipped: 0 };
+      return (data.passed || 0) + (data.failed || 0) + (data.skipped || 0);
+    });
+    const existing = this.charts.get('methodPass');
+    const hasData =
+      labels.length > 0 && totals.some((total) => Number(total) > 0);
+    this.methodPassHasData.set(hasData);
+    if (!hasData) {
+      if (existing) existing.destroy();
+      this.charts.delete('methodPass');
+      return;
+    }
+
+    if (existing) existing.destroy();
+
     // Single dataset: Pass Rate (%) with per-bar colors
     const chart = new Chart(ctx, {
       type: 'bar',
@@ -1799,6 +2103,7 @@ export class DashboardStepComponent
       },
       options: {
         responsive: true,
+        maintainAspectRatio: false,
         plugins: {
           legend: { position: 'top' },
           datalabels: {
@@ -1810,15 +2115,6 @@ export class DashboardStepComponent
       plugins: [ChartDataLabels],
     });
 
-    // Update method counts list
-    const methodCountsData = labels.map((method, i) => ({
-      method,
-      passed: passCounts[i],
-      failed: failCounts[i],
-      passRate: passPercents[i],
-    }));
-    this.methodCounts.set(methodCountsData);
-
     this.charts.set('methodPass', chart);
   }
 
@@ -1826,9 +2122,6 @@ export class DashboardStepComponent
     if (!this.assertionsChartRef) return;
     const ctx = this.assertionsChartRef.nativeElement.getContext('2d');
     if (!ctx) return;
-
-    const existing = this.charts.get('assertions');
-    if (existing) existing.destroy();
 
     let assertionPassed = 0,
       assertionFailed = 0;
@@ -1854,6 +2147,17 @@ export class DashboardStepComponent
       total > 0 ? Math.round((assertionPassed / total) * 100) : 0;
     const failedPercent =
       total > 0 ? Math.round((assertionFailed / total) * 100) : 0;
+
+    const existing = this.charts.get('assertions');
+    const hasData = total > 0;
+    this.assertionsHasData.set(hasData);
+    if (!hasData) {
+      if (existing) existing.destroy();
+      this.charts.delete('assertions');
+      return;
+    }
+
+    if (existing) existing.destroy();
 
     const chart = new Chart(ctx, {
       type: 'doughnut',
@@ -1887,10 +2191,10 @@ export class DashboardStepComponent
           },
           datalabels: {
             color: '#1e293b',
-            font: { weight: 'bold', size: 11 },
+            font: { weight: 'bold', size: 9 },
             align: 'end',
             anchor: 'end',
-            offset: 6,
+            offset: 4,
             formatter: (value: any, ctx: any) => {
               const total = ctx.chart.data.datasets[0].data.reduce(
                 (a: number, b: number) => a + b,
@@ -1913,9 +2217,6 @@ export class DashboardStepComponent
     const ctx = this.topFailedChartRef.nativeElement.getContext('2d');
     if (!ctx) return;
 
-    const existing = this.charts.get('topFailed');
-    if (existing) existing.destroy();
-
     const ranks = Object.entries(endpointsMap)
       .map(([ep, d]: [string, any]) => ({ ep, failures: d.failed || 0 }))
       .sort((a, b) => b.failures - a.failures)
@@ -1923,6 +2224,18 @@ export class DashboardStepComponent
 
     const labels = ranks.map((r) => r.ep);
     const values = ranks.map((r) => r.failures);
+
+    const existing = this.charts.get('topFailed');
+    const hasData =
+      labels.length > 0 && values.some((value) => Number(value) > 0);
+    this.topFailedHasData.set(hasData);
+    if (!hasData) {
+      if (existing) existing.destroy();
+      this.charts.delete('topFailed');
+      return;
+    }
+
+    if (existing) existing.destroy();
 
     const chart = new Chart(ctx, {
       type: 'bar',
@@ -1934,6 +2247,7 @@ export class DashboardStepComponent
       },
       options: {
         responsive: true,
+        maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
           datalabels: {
@@ -1950,64 +2264,113 @@ export class DashboardStepComponent
 
   renderPerformanceMetrics(report: TestReport) {
     const categories = report.categories || {};
-
     if (this.statusCodeChartRef) {
       setTimeout(() => {
         const ctx = this.statusCodeChartRef.nativeElement.getContext('2d');
-        if (ctx) {
-          const existing = this.charts.get('statusCode');
-          if (existing) existing.destroy();
+        if (!ctx) return;
 
-          // Build status counts quickly from cached error codes (approximation)
-          const errorCounts = this.errorCodeCounts();
-          // Approximate 2xx as total tests - known 4xx/5xx (for speed)
-          let totalKnownErrors = 0;
-          Object.values(errorCounts).forEach((v) => (totalKnownErrors += v));
-          const totalTests = this.totalTests();
-          const approx2xx = Math.max(totalTests - totalKnownErrors, 0);
-          const statusCounts = { '2xx': approx2xx, '4xx': 0, '5xx': 0 };
-          // Sum 4xx and 5xx buckets
-          Object.entries(errorCounts).forEach(([code, count]) => {
-            const num = parseInt(code, 10);
-            if (num >= 400 && num < 500) statusCounts['4xx'] += count;
-            else if (num >= 500 && num < 600) statusCounts['5xx'] += count;
+        const existing = this.charts.get('statusCode');
+        const errorCountsMap = this.errorCodeCounts();
+        const categories = report.categories || {};
+
+        // ✅ Count total failed tests directly from report
+        let totalFailed = 0;
+        Object.values(categories).forEach((subcats: any) => {
+          Object.values(subcats).forEach((subcat: any) => {
+            (subcat.tests || []).forEach((test: any) => {
+              if (test.status === 'failed') totalFailed++;
+            });
           });
+        });
 
-          const chart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-              labels: Object.keys(statusCounts),
-              datasets: [
-                {
-                  label: 'Responses',
-                  data: Object.values(statusCounts),
-                  backgroundColor: ['#22c55e', '#eab308', '#dc2626'],
-                  borderRadius: 6,
-                },
-              ],
-            },
-            options: {
-              plugins: {
-                legend: { display: false },
-                // Disable datalabels for speed
-                datalabels: { display: false },
-              },
-              scales: {
-                y: {
-                  beginAtZero: true,
-                  title: { display: true, text: 'Count' },
-                },
-              },
-            },
-            plugins: [ChartDataLabels],
+        // ✅ Filter only 4xx and 5xx codes (true errors)
+        const errorEntries = Object.entries(errorCountsMap)
+          .map(([code, count]) => ({
+            code: parseInt(code, 10),
+            count: count ?? 0,
+          }))
+          .filter((entry) => entry.count > 0 && entry.code >= 400)
+          .sort((a, b) => a.code - b.code);
+
+        const totalKnownFailed = errorEntries.reduce(
+          (sum, e) => sum + e.count,
+          0
+        );
+
+        // ✅ If some failed tests have no HTTP code, add fallback “Uncategorized”
+        if (totalFailed > totalKnownFailed) {
+          errorEntries.push({
+            code: -1,
+            count: totalFailed - totalKnownFailed,
           });
-
-          this.charts.set('statusCode', chart);
         }
+
+        const hasData = errorEntries.length > 0;
+        this.statusCodeHasData.set(hasData);
+
+        if (!hasData) {
+          if (existing) existing.destroy();
+          this.charts.delete('statusCode');
+          return;
+        }
+
+        if (existing) existing.destroy();
+
+        // ✅ Labels and colors
+        const labels = errorEntries.map((e) =>
+          e.code === -1 ? 'Uncategorized' : e.code.toString()
+        );
+        const values = errorEntries.map((e) => e.count);
+
+        const backgroundColors = errorEntries.map((e) => {
+          if (e.code === -1) return 'rgba(148,163,184,0.8)'; // gray for Uncategorized
+          if (e.code >= 500) return '#dc2626'; // red for server errors
+          return '#f97316'; // orange for client errors
+        });
+
+        // ✅ Create the chart
+        const chart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Error Count',
+                data: values,
+                backgroundColor: backgroundColors,
+                borderRadius: 6,
+              },
+            ],
+          },
+          options: {
+            plugins: {
+              legend: { display: false },
+              datalabels: { display: true },
+              tooltip: {
+                callbacks: {
+                  label: (tooltipItem: any) =>
+                    `${tooltipItem.label}: ${tooltipItem.raw}`,
+                },
+              },
+            },
+            maintainAspectRatio: false,
+            scales: {
+              x: {
+                title: { display: true, text: 'HTTP Status Code' },
+              },
+              y: {
+                beginAtZero: true,
+                title: { display: true, text: 'Count' },
+              },
+            },
+          },
+          plugins: [ChartDataLabels],
+        });
+
+        this.charts.set('statusCode', chart);
       }, 100);
     }
 
-    // Response Time Distribution
     const durations: number[] = [];
     Object.values(categories).forEach((subcats: any) => {
       Object.values(subcats).forEach((subcat: any) => {
@@ -2017,197 +2380,200 @@ export class DashboardStepComponent
       });
     });
 
-    if (durations.length && this.responseTimeChartRef) {
+    if (!durations.length) {
+      this.responseTimeHasData.set(false);
+      const existing = this.charts.get('responseTime');
+      if (existing) existing.destroy();
+      this.charts.delete('responseTime');
+    } else if (this.responseTimeChartRef) {
       setTimeout(() => {
+        const ctx = this.responseTimeChartRef.nativeElement.getContext('2d');
+        if (!ctx) return;
+
+        const existing = this.charts.get('responseTime');
+        if (existing) existing.destroy();
+
         const sorted = [...durations].sort((a, b) => a - b);
         const avg = sorted.reduce((a, b) => a + b, 0) / sorted.length;
         const min = sorted[0];
         const max = sorted[sorted.length - 1];
         const p95 = sorted[Math.floor(sorted.length * 0.95)];
 
-        const ctx = this.responseTimeChartRef.nativeElement.getContext('2d');
-        if (ctx) {
-          const existing = this.charts.get('responseTime');
-          if (existing) existing.destroy();
+        this.responseTimeHasData.set(true);
 
-          const chart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-              labels: ['Min', 'Average', '95th Percentile', 'Max'],
-              datasets: [
-                {
-                  label: 'Response Time (ms)',
-                  data: [min, Math.round(avg), p95, max],
-                  backgroundColor: ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444'],
-                  borderRadius: 6,
-                },
-              ],
-            },
-            options: {
-              responsive: true,
-              plugins: {
-                legend: { display: false },
-                tooltip: {
-                  callbacks: {
-                    label: (ctx: any) => `${ctx.label}: ${ctx.raw} ms`,
-                  },
-                },
-                // Disable datalabels for speed
-                datalabels: { display: false },
+        const chart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: ['Min', 'Average', '95th Percentile', 'Max'],
+            datasets: [
+              {
+                label: 'Response Time (ms)',
+                data: [min, Math.round(avg), p95, max],
+                backgroundColor: ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444'],
+                borderRadius: 6,
               },
-              scales: {
-                y: {
-                  beginAtZero: true,
-                  title: { display: true, text: 'Milliseconds (ms)' },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (tooltipCtx: any) =>
+                    `${tooltipCtx.label}: ${tooltipCtx.raw} ms`,
                 },
               },
+              datalabels: { display: true },
             },
-            plugins: [ChartDataLabels],
-          });
+            scales: {
+              y: {
+                beginAtZero: true,
+                title: { display: true, text: 'Milliseconds (ms)' },
+              },
+            },
+          },
+          plugins: [ChartDataLabels],
+        });
 
-          this.charts.set('responseTime', chart);
-        }
+        this.charts.set('responseTime', chart);
       }, 100);
     }
-
-    // Error & Failure Insights
-    const reasonCounts: { [key: string]: number } = {
-      'Assertion Failed': 0,
-      'Invalid Response': 0,
-      'Schema Validation Failed': 0,
-    };
-    const errorCodes: { [key: number]: number } = {
-      400: 0,
-      401: 0,
-      403: 0,
-      404: 0,
-      422: 0,
-      500: 0,
-    };
-
-    Object.values(categories).forEach((subcats: any) => {
-      Object.values(subcats).forEach((subcat: any) => {
-        (subcat.tests || []).forEach((test: any) => {
-          if (test.status === 'failed') {
-            (test.failureMessages || []).forEach((msg: string) => {
-              if (/assert|expect\(received\)/i.test(msg)) {
-                reasonCounts['Assertion Failed']++;
-              }
-              if (/invalid/i.test(msg)) {
-                reasonCounts['Invalid Response']++;
-              }
-              if (/schema validation/i.test(msg)) {
-                reasonCounts['Schema Validation Failed']++;
-              }
-
-              const code = msg.match(/\b(400|401|403|404|422|500)\b/);
-              if (code) {
-                errorCodes[parseInt(code[1])]++;
-              }
-            });
-          }
-        });
-      });
-    });
 
     if (this.errorTypeChartRef) {
       setTimeout(() => {
         const ctx = this.errorTypeChartRef.nativeElement.getContext('2d');
-        if (ctx) {
-          const existing = this.charts.get('errorType');
+        if (!ctx) return;
+
+        const existing = this.charts.get('errorType');
+        const reasonCounts = this.errorReasonCounts();
+        const labels = Object.keys(reasonCounts);
+        const values = labels.map((label) => reasonCounts[label] ?? 0);
+        const hasData = values.some((value) => Number(value) > 0);
+        this.errorTypeHasData.set(hasData);
+
+        if (!hasData) {
           if (existing) existing.destroy();
-
-          const reasonCounts = this.errorReasonCounts();
-          const chart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-              labels: Object.keys(reasonCounts),
-              datasets: [
-                {
-                  data: Object.values(reasonCounts),
-                  backgroundColor: '#ef4444',
-                },
-              ],
-            },
-            options: {
-              plugins: {
-                legend: { display: false },
-                datalabels: { display: false },
-              },
-            },
-            plugins: [ChartDataLabels],
-          });
-
-          this.charts.set('errorType', chart);
+          this.charts.delete('errorType');
+          return;
         }
+
+        if (existing) existing.destroy();
+
+        const chart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                data: values,
+                backgroundColor: '#ef4444',
+                borderRadius: 6,
+              },
+            ],
+          },
+          options: {
+            plugins: {
+              legend: { display: false },
+              datalabels: { display: true },
+            },
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true },
+            },
+          },
+          plugins: [ChartDataLabels],
+        });
+
+        this.charts.set('errorType', chart);
       }, 100);
     }
 
     if (this.errorStatusChartRef) {
       setTimeout(() => {
         const ctx = this.errorStatusChartRef.nativeElement.getContext('2d');
-        if (ctx) {
-          const existing = this.charts.get('errorStatus');
+        if (!ctx) return;
+
+        const existing = this.charts.get('errorStatus');
+        const errorCodeMap = this.errorCodeCounts();
+        const labels = Object.keys(errorCodeMap)
+          .map((code) => parseInt(code, 10))
+          .filter((code) => Number.isFinite(code))
+          .sort((a, b) => a - b)
+          .map((code) => code.toString());
+        const values = labels.map(
+          (label) => errorCodeMap[parseInt(label, 10)] || 0
+        );
+        const hasData = values.some((value) => Number(value) > 0);
+        this.errorStatusHasData.set(hasData);
+
+        if (!hasData) {
           if (existing) existing.destroy();
+          this.charts.delete('errorStatus');
+          return;
+        }
 
-          const errorCodesValues = Object.values(this.errorCodeCounts());
-          const errorCodesTotal = errorCodesValues.reduce((a, b) => a + b, 0);
+        if (existing) existing.destroy();
 
-          const errorCodesBgColors = [
-            '#ef4444',
-            '#f59e0b',
-            '#3b82f6',
-            '#64748b',
-            '#a855f7',
-            '#ec4899',
-          ];
+        const palette = [
+          '#ef4444',
+          '#f97316',
+          '#f59e0b',
+          '#3b82f6',
+          '#64748b',
+          '#a855f7',
+          '#ec4899',
+          '#22c55e',
+        ];
+        const backgroundColor = labels.map(
+          (_, idx) => palette[idx % palette.length]
+        );
 
-          const chart = new Chart(ctx, {
-            type: 'pie',
-            data: {
-              labels: Object.keys(errorCodes).map((k) => k.toString()),
-              datasets: [
-                {
-                  data: errorCodesValues,
-                  backgroundColor: errorCodesBgColors,
-                },
-              ],
-            },
-            options: {
-              plugins: {
-                legend: { position: 'top' },
-                datalabels: {
-                  anchor: 'center',
-                  align: 'center',
-                  color: (ctx: any) => {
-                    const darkColors = ['#ef4444', '#64748b', '#a855f7'];
-                    return darkColors.includes(
-                      ctx.dataset.backgroundColor[ctx.dataIndex]
-                    )
-                      ? '#fff'
-                      : '#1e293b';
-                  },
-                  font: { weight: 'bold', size: 12 },
-                  formatter: (value: any, ctx: any) => {
-                    if (value === 0) return '';
-                    const dataArr = ctx.chart.data.datasets[0].data;
-                    const total = dataArr.reduce(
-                      (a: number, b: number) => a + b,
-                      0
-                    );
-                    const percent = total
-                      ? ((value / total) * 100).toFixed(1)
-                      : '0';
-                    return `${value} (${percent}%)`;
-                  },
+        const chart = new Chart(ctx, {
+          type: 'pie',
+          data: {
+            labels,
+            datasets: [
+              {
+                data: values,
+                backgroundColor,
+              },
+            ],
+          },
+          options: {
+            plugins: {
+              legend: { position: 'top' },
+              datalabels: {
+                anchor: 'center',
+                align: 'center',
+                offset: 0,
+                clamp: false,
+                clip: false,
+                color: '#ffffff',
+                font: { weight: 'bold', size: 13 },
+                formatter: (value: any, pluginCtx: any) => {
+                  const dataArr = pluginCtx.chart.data.datasets[0].data;
+                  const total = dataArr.reduce(
+                    (acc: number, val: number) => acc + val,
+                    0
+                  );
+                  const percent = total
+                    ? ((value / total) * 100).toFixed(1)
+                    : '0';
+                  const label =
+                    pluginCtx.chart.data.labels?.[pluginCtx.dataIndex] ?? '';
+                  return label
+                    ? `${label}: ${value} (${percent}%)`
+                    : `${value} (${percent}%)`;
                 },
               },
             },
-            plugins: [ChartDataLabels],
-          });
+          },
+          plugins: [ChartDataLabels],
+        });
 
-          this.charts.set('errorStatus', chart);
-        }
+        this.charts.set('errorStatus', chart);
       }, 100);
     }
   }
@@ -2215,6 +2581,11 @@ export class DashboardStepComponent
   renderLLMEvaluation(evalScores: Record<string, number[]>) {
     if (!evalScores) {
       console.warn('⚠️ No evaluation data available from backend.');
+      this.llmRadarHasData.set(false);
+      const existingChart = this.charts.get('llmRadar');
+      if (existingChart) existingChart.destroy();
+      this.charts.delete('llmRadar');
+      this.llmWeightedSummary = [];
       return;
     }
 
@@ -2235,10 +2606,6 @@ export class DashboardStepComponent
     const ctx = this.llmRadarChartRef.nativeElement.getContext('2d');
     if (!ctx) return;
 
-    // Cleanup old chart if it exists
-    const existing = this.charts.get('llmRadar');
-    if (existing) existing.destroy();
-
     const bgColors = [
       'rgba(37, 99, 235, 0.2)',
       'rgba(22, 163, 74, 0.2)',
@@ -2253,6 +2620,25 @@ export class DashboardStepComponent
     ];
 
     const models = Object.keys(evalScores);
+    const hasData =
+      models.length > 0 &&
+      models.some(
+        (model) =>
+          Array.isArray(evalScores[model]) &&
+          evalScores[model].some((value) => Number.isFinite(value))
+      );
+    this.llmRadarHasData.set(hasData);
+
+    const existing = this.charts.get('llmRadar');
+    if (!hasData) {
+      if (existing) existing.destroy();
+      this.charts.delete('llmRadar');
+      this.llmWeightedSummary = [];
+      return;
+    }
+
+    if (existing) existing.destroy();
+
     const datasets = models.map((model, idx) => ({
       label: model,
       data: evalScores[model],
@@ -2267,8 +2653,19 @@ export class DashboardStepComponent
       data: { labels, datasets },
       options: {
         responsive: true,
-        plugins: { legend: { position: 'top' } },
-        scales: { r: { beginAtZero: true, max: 5 } },
+        maintainAspectRatio: false,
+        layout: { padding: 20 },
+        plugins: {
+          legend: { position: 'top' },
+          datalabels: { display: false },
+        },
+        scales: {
+          r: {
+            beginAtZero: true,
+            max: 5,
+            pointLabels: { padding: 10, font: { size: 13 } },
+          },
+        },
       },
     });
 

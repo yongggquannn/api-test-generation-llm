@@ -1,112 +1,144 @@
 {
   "summary": {
-    "totalTests": 12,
-    "passed": 1,
-    "failed": 11,
+    "totalTests": 13,
+    "passed": 13,
+    "failed": 0,
     "skipped": 0,
-    "totalExecutionTime": 510,
-    "totalTestTime": 55,
-    "averageTimePerTest": 4.583333333333333
+    "totalExecutionTime": 891,
+    "totalTestTime": 76,
+    "averageTimePerTest": 5.846153846153846
   },
   "categories": {
-    "Uncategorized": {
-      "General": {
-        "passed": 1,
-        "failed": 11,
+    "Functional & Endpoint Coverage": {
+      "Positive test cases": {
+        "passed": 2,
+        "failed": 0,
         "skipped": 0,
         "tests": [
           {
-            "title": "Pet Store API /pets endpoint GET /pets should return 200 and list of pets",
-            "status": "failed",
-            "duration": 6,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:48:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API /pets endpoint GET /pets with invalid limit should return 400",
-            "status": "failed",
-            "duration": 2,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:48:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API /pets endpoint POST /pets with valid data should create pet",
-            "status": "failed",
-            "duration": 2,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:48:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API /pets endpoint POST /pets with invalid enum should return 422",
-            "status": "failed",
-            "duration": 2,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:48:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API /pets endpoint POST /pets with dangerous input should return 400/422",
-            "status": "failed",
-            "duration": 2,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:48:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API /pets endpoint POST /pets missing credentials should return 401",
-            "status": "failed",
-            "duration": 2,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:48:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API /pets endpoint POST /pets with malformed JSON should return 400",
-            "status": "failed",
-            "duration": 2,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:48:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API /pets endpoint HEAD /pets should return 405",
-            "status": "failed",
-            "duration": 2,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:48:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API /pets/{petId} endpoint GET /pets/{petId} should return pet details",
-            "status": "failed",
-            "duration": 2,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:136:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API /pets/{petId} endpoint GET /pets/{petId} not found should return 404",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:136:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API /pets/{petId} endpoint PATCH /pets/{petId} should return 405",
-            "status": "failed",
-            "duration": 2,
-            "failureMessages": [
-              "Error: expect(received).toBe(expected) // Object.is equality Expected: 201 Received: 429 at Object.<anonymous> (C:\\Users\\Aftershock\\Desktop\\Capstone\\Capstone30\\generated-api-gpt-5.test.js:136:26) at processTicksAndRejections (node:internal/process/task_queues:95:5)"
-            ]
-          },
-          {
-            "title": "Pet Store API Rate limiting Trigger 429 Too Many Requests",
+            "title": "/pets endpoint GET /pets should return 200 and array of pets",
             "status": "passed",
-            "duration": 30,
+            "duration": 36,
+            "failureMessages": []
+          },
+          {
+            "title": "/users endpoint POST /users with valid data should create user",
+            "status": "passed",
+            "duration": 4,
+            "failureMessages": []
+          }
+        ]
+      },
+      "CRUD operations (GET, POST, PUT, DELETE)": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets endpoint GET /pets/{petId} should return pet",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets endpoint PUT /pets/{petId} should update pet",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets endpoint DELETE /pets/{petId} should delete pet",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Validation Rules": {
+      "Unexpected or extra fields": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets endpoint POST /pets with invalid data should return 422",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Authentication & Authorization": {
+      "Missing credentials": {
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets endpoint Security: SQL injection in name should return 400",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets endpoint Security: XSS in name should return 400",
+            "status": "passed",
+            "duration": 4,
+            "failureMessages": []
+          },
+          {
+            "title": "/users endpoint GET /users/login with invalid credentials should return 400",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "Authentication tests POST /pets without credentials should return 401",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Valid authentication": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/users endpoint GET /users/login with valid credentials should return token",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Missing multiple credentials (e.g., API key + OAuth)": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "Authentication tests POST /pets with only API key should return 401 if OAuth required",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Performance & Rate Limiting": {
+      "Rate limiting": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "Rate limiting tests GET /pets should return 429 when rate limit exceeded",
+            "status": "passed",
+            "duration": 16,
             "failureMessages": []
           }
         ]

@@ -280,8 +280,7 @@ interface ParsedTestCase {
         border-radius: 8px;
         border: none;
         background: #3b82f6;
-        border-color: #3b82f6;
-        colour: #ffffff
+        color: #ffffff;
         font-size: 1rem;
         font-weight: 500;
         cursor: pointer;
