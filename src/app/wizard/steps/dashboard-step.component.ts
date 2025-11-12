@@ -1026,6 +1026,9 @@ Chart.defaults.elements.bar.borderSkipped = false;
 
       .chart-container.pie-chart {
         min-height: 230px;
+        position: relative;
+        width: 100%;
+        height: clamp(250px, 50vh, 500px); /* responsive height */
       }
 
       .chart-container.radar-chart {
@@ -2600,7 +2603,7 @@ export class DashboardStepComponent
         const errorCodeMap = this.errorCodeCounts();
         const labels = Object.keys(errorCodeMap)
           .map((code) => parseInt(code, 10))
-          .filter((code) => Number.isFinite(code))
+          .filter((code) => Number.isFinite(code) && code >= 400 && code < 600)
           .sort((a, b) => a - b)
           .map((code) => code.toString());
         const values = labels.map(
@@ -2646,13 +2649,52 @@ export class DashboardStepComponent
             plugins: {
               legend: { position: 'top' },
               datalabels: {
-                anchor: 'center',
-                align: 'center',
-                offset: 0,
-                clamp: false,
-                clip: false,
-                color: '#ffffff',
-                font: { weight: 'bold', size: 13 },
+                anchor: (context: any) => {
+                  const dataArr = context.chart.data.datasets[0].data;
+                  const total = dataArr.reduce(
+                    (acc: number, val: number) => acc + val,
+                    0
+                  );
+                  const percent =
+                    (context.dataset.data[context.dataIndex] / total) * 100;
+
+                  // If slice is small, put label outside
+                  return percent < 10 ? 'end' : 'center';
+                },
+                align: (context: any) => {
+                  const dataArr = context.chart.data.datasets[0].data;
+                  const total = dataArr.reduce(
+                    (acc: number, val: number) => acc + val,
+                    0
+                  );
+                  const percent =
+                    (context.dataset.data[context.dataIndex] / total) * 100;
+
+                  return percent < 10 ? 'end' : 'center';
+                },
+                offset: (context: any) => {
+                  const dataArr = context.chart.data.datasets[0].data;
+                  const total = dataArr.reduce(
+                    (acc: number, val: number) => acc + val,
+                    0
+                  );
+                  const percent =
+                    (context.dataset.data[context.dataIndex] / total) * 100;
+
+                  return percent < 10 ? 8 : 0;
+                },
+                color: (context: any) => {
+                  const dataArr = context.chart.data.datasets[0].data;
+                  const total = dataArr.reduce(
+                    (acc: number, val: number) => acc + val,
+                    0
+                  );
+                  const percent =
+                    (context.dataset.data[context.dataIndex] / total) * 100;
+
+                  return percent < 10 ? '#000' : '#ffffff';
+                },
+                font: { weight: 'bold', size: 11 },
                 formatter: (value: any, pluginCtx: any) => {
                   const dataArr = pluginCtx.chart.data.datasets[0].data;
                   const total = dataArr.reduce(
@@ -2664,9 +2706,7 @@ export class DashboardStepComponent
                     : '0';
                   const label =
                     pluginCtx.chart.data.labels?.[pluginCtx.dataIndex] ?? '';
-                  return label
-                    ? `${label}: ${value} (${percent}%)`
-                    : `${value} (${percent}%)`;
+                  return `${label}: ${value}\n(${percent}%)`;
                 },
               },
             },

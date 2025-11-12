@@ -1,7 +1,9 @@
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
-const crypto = require('crypto');
+const Ajv = require('ajv').default;
+const addFormats = require('ajv-formats');
+const morgan = require('morgan');
 
 const PORT = process.env.MOCK_PORT || 3001;
 const BASE_PATH = '/v1';
@@ -9,42 +11,10 @@ const API_KEY_DEFAULT = 'test-api-key';
 const IS_TEST_ENV = process.env.NODE_ENV === 'test';
 const ENABLE_RATE_LIMIT = process.env.ENABLE_RATE_LIMIT === 'true';
 const RATE_LIMIT_MAX = Number(process.env.RATE_LIMIT_MAX || (IS_TEST_ENV ? 10000 : 20));
-const PETS_ETAG = '"mockpets-etag"';
 
-const app = express();
-// -- CORS
-app.use(cors({
-  origin: '*',
-  credentials: false,
-  exposedHeaders: ['X-Total-Count', 'ETag', 'Last-Modified', 'X-Rate-Limit', 'X-Expires-After']
-}));
-app.options('*', cors());
+const ajv = new Ajv({ allErrors: true, strict: false });
+addFormats(ajv);
 
-// -- Body parser with large limit for tests
-app.use(bodyParser.json({ limit: '2mb', strict: true }));
-
-// -- Malformed JSON error handler (OpenAPI critical requirement)
-app.use((err, req, res, next) => {
-  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
-    return res.status(400).json({ code: 400, message: 'Malformed JSON' });
-  }
-  next();
-});
-
-//-----------------------------------------------------
-// Storage
-//-----------------------------------------------------
-let pets = [];
-let petIdSequence = 0;
-
-let users = [];
-let userIdSequence = 0;
-
-const tokens = {}; // { username: { token, expiresAt } }
-
-//-----------------------------------------------------
-// Validation Functions
-//-----------------------------------------------------
 function containsDangerousPatterns(str) {
   if (typeof str !== 'string') return false;
   const dangerousPatterns = [
@@ -62,485 +32,485 @@ function containsDangerousPatterns(str) {
   return dangerousPatterns.some(pattern => pattern.test(str));
 }
 
-function error(code, message, details) {
-  return { code, message, details };
+// --- SCHEMAS ---
+const schemas = {
+  Pet: {
+    type: 'object',
+    required: ['name', 'photoUrls'],
+    properties: {
+      id: { type: 'integer' },
+      name: { type: 'string', minLength: 1, maxLength: 100 },
+      category: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          name: { type: 'string', minLength: 1, maxLength: 50 },
+        },
+        additionalProperties: false,
+      },
+      photoUrls: {
+        type: 'array',
+        minItems: 1,
+        items: { type: 'string', format: 'uri' },
+      },
+      tags: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            name: { type: 'string', minLength: 1, maxLength: 30 },
+          },
+          additionalProperties: false,
+        },
+      },
+      status: {
+        type: 'string',
+        enum: ['available', 'pending', 'sold'],
+        default: 'available',
+      },
+    },
+    additionalProperties: false,
+  },
+  NewPet: {
+    type: 'object',
+    required: ['name', 'photoUrls'],
+    properties: {
+      name: { type: 'string', minLength: 1, maxLength: 100 },
+      category: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          name: { type: 'string', minLength: 1, maxLength: 50 },
+        },
+        additionalProperties: false,
+      },
+      photoUrls: {
+        type: 'array',
+        minItems: 1,
+        items: { type: 'string', format: 'uri' },
+      },
+      tags: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            name: { type: 'string', minLength: 1, maxLength: 30 },
+          },
+          additionalProperties: false,
+        },
+      },
+      status: {
+        type: 'string',
+        enum: ['available', 'pending', 'sold'],
+        default: 'available',
+      },
+    },
+    additionalProperties: false,
+  },
+  User: {
+    type: 'object',
+    required: ['username', 'password'],
+    properties: {
+      id: { type: 'integer' },
+      username: { type: 'string', minLength: 3, maxLength: 50 },
+      firstName: { type: 'string', maxLength: 50 },
+      lastName: { type: 'string', maxLength: 50 },
+      email: { type: 'string', format: 'email' },
+      password: { type: 'string', minLength: 6 }, // treat as writeOnly
+      phone: { type: 'string' }, // ignoring pattern for brevity
+      userStatus: {
+        type: 'integer',
+        enum: [0, 1, 2],
+        default: 1,
+      },
+    },
+    additionalProperties: false,
+  },
+  Error: {
+    type: 'object',
+    required: ['code', 'message'],
+    properties: {
+      code: { type: 'integer' },
+      message: { type: 'string' },
+      details: { type: 'string' },
+    },
+    additionalProperties: false,
+  },
+  ValidationError: {
+    type: 'object',
+    required: ['code', 'message', 'errors'],
+    properties: {
+      code: { type: 'integer', const: 422 },
+      message: { type: 'string', const: 'Validation failed' },
+      errors: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['field', 'message'],
+          properties: {
+            field: { type: 'string' },
+            message: { type: 'string' },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    additionalProperties: false,
+  },
+  LoginResponse: {
+    type: 'object',
+    properties: {
+      token: { type: 'string' },
+      expiresAt: { type: 'string', format: 'date-time' },
+    },
+    required: ['token', 'expiresAt'],
+    additionalProperties: false,
+  },
+};
+
+// Ajv validators
+const validatorPet = ajv.compile(schemas.Pet);
+const validatorNewPet = ajv.compile(schemas.NewPet);
+const validatorUser = ajv.compile(schemas.User);
+const validatorError = ajv.compile(schemas.Error);
+const validatorValidationError = ajv.compile(schemas.ValidationError);
+const validatorLoginResponse = ajv.compile(schemas.LoginResponse);
+
+// --- MEMORY STATE ---
+let pets = [];
+let petsNextId = 1;
+let users = [];
+let usersNextId = 1;
+
+// AUTH/ZEN: utils
+function validateApiKey(key) {
+  return key === API_KEY_DEFAULT;
+}
+function validateBearerToken(authHeader) {
+  if (!authHeader) return false;
+  const match = authHeader.match(/^Bearer (.+)$/);
+  return match && match[1] === 'fake-token';
 }
 
+// RETURN ERRORS
+function errorJson(code, message, details = undefined) {
+  const err = { code, message };
+  if (details) err.details = details;
+  return err;
+}
 function validationError(errors) {
-  return { code: 422, message: 'Validation failed', errors };
+  return {
+    code: 422,
+    message: 'Validation failed',
+    errors: errors,
+  };
 }
 
-function strictlyValidatePet(obj, isNew) {
-  let errors = [];
-  let allowedKeys = isNew
-    ? ['name', 'category', 'photoUrls', 'tags', 'status']
-    : ['id', 'name', 'category', 'photoUrls', 'tags', 'status'];
-  // Only allowed properties
-  Object.keys(obj).forEach(key => {
-    if (!allowedKeys.includes(key)) {
-      errors.push({ field: key, message: 'Field not allowed by schema' });
-    }
-  });
+// AUTH MIDDLEWARES
+function requirePetAuth(req, res, next) {
+  const hasApiKey = req.header('api_key') && validateApiKey(req.header('api_key'));
+  const hasBearer = req.header('Authorization') && validateBearerToken(req.header('Authorization'));
+  if (!hasApiKey || !hasBearer) {
+    return res.status(401).json(errorJson(401, 'Unauthorized: missing or invalid api_key or bearer token'));
+  }
+  next();
+}
 
-  // Required fields
-  let required = isNew
-    ? ['name', 'photoUrls']
-    : ['name', 'photoUrls'];
-  required.forEach(field => {
-    if ((obj[field] === undefined || obj[field] === null) || (Array.isArray(obj[field]) && obj[field].length === 0)) {
-      errors.push({ field, message: `${field} is required` });
+// Strict schema validation middleware
+function validateBodyMiddleware(type) {
+  return (req, res, next) => {
+    // Check content-type
+    if (!req.is('application/json')) {
+      return res.status(415).json(errorJson(415, 'Unsupported Media Type: application/json required'));
     }
-  });
-
-  // Types / Length / Enum
-  // name
-  if (typeof obj.name !== 'string' || obj.name.length < 1 || obj.name.length > 100) {
-    errors.push({ field: 'name', message: 'Name must be string 1-100 chars' });
-  }
-  if (containsDangerousPatterns(obj.name)) {
-    errors.push({ field: 'name', message: 'Dangerous input detected' });
-  }
-  // category
-  if (obj.category) {
-    if (
-      typeof obj.category !== 'object' ||
-      typeof obj.category.name !== 'string' ||
-      obj.category.name.length < 1 ||
-      obj.category.name.length > 50 ||
-      (obj.category.id !== undefined && typeof obj.category.id !== 'number')
-    ) {
-      errors.push({ field: 'category', message: 'Category invalid' });
-    }
-    if (containsDangerousPatterns(obj.category.name)) {
-      errors.push({ field: 'category', message: 'Dangerous input detected' });
-    }
-  }
-  // photoUrls
-  if (!Array.isArray(obj.photoUrls) || obj.photoUrls.length === 0) {
-    errors.push({ field: 'photoUrls', message: 'At least one photo URL required' });
-  } else if (
-    obj.photoUrls.some(u => typeof u !== 'string' || !/^https?:\/\/.+/.test(u) || u.length < 10 || u.length > 200)
-  ) {
-    errors.push({ field: 'photoUrls', message: 'All photoUrls must be valid URIs' });
-  }
-  // tags
-  if (obj.tags !== undefined && obj.tags !== null) {
-    if (!Array.isArray(obj.tags)) {
-      errors.push({ field: 'tags', message: 'Tags must be array' });
-    } else {
-      for (const tag of obj.tags) {
-        if (
-          typeof tag !== 'object' ||
-          typeof tag.name !== 'string' ||
-          tag.name.length < 1 ||
-          tag.name.length > 30 ||
-          (tag.id !== undefined && typeof tag.id !== 'number')
-        ) {
-          errors.push({ field: 'tags', message: 'Tags invalid' });
-        }
-        if (containsDangerousPatterns(tag.name)) {
-          errors.push({ field: 'tags', message: 'Dangerous input detected' });
+    const errors = [];
+    // Security input validation for dangerous patterns
+    function checkDangerous(obj, parentKey = '') {
+      if (obj && typeof obj === 'object') {
+        for (const key in obj) {
+          if (!obj.hasOwnProperty(key)) continue;
+          const value = obj[key];
+          if (typeof value === 'string') {
+            if (containsDangerousPatterns(value)) {
+              errors.push({
+                field: parentKey ? parentKey + '.' + key : key,
+                message: 'Dangerous input detected: ' + value,
+              });
+            }
+          }
+          if (typeof value === 'object' && value !== null) {
+            checkDangerous(value, parentKey ? parentKey + '.' + key : key);
+          }
         }
       }
     }
-  }
-  // status
-  if (obj.status !== undefined) {
-    if (!['available', 'pending', 'sold'].includes(obj.status)) {
-      errors.push({ field: 'status', message: 'Invalid status value' });
-    }
-  }
 
-  // Body size
-  if (JSON.stringify(obj).length > 8192) {
-    errors.push({ field: '_body', message: 'Payload too large' });
-  }
+    checkDangerous(req.body);
 
-  return errors;
-}
-
-function strictlyValidateUser(obj) {
-  let errors = [];
-  let allowedKeys = [
-    'id',
-    'username',
-    'firstName',
-    'lastName',
-    'email',
-    'password',
-    'phone',
-    'userStatus',
-  ];
-  Object.keys(obj).forEach(key => {
-    if (!allowedKeys.includes(key)) {
-      errors.push({ field: key, message: 'Field not allowed by schema' });
-    }
-  });
-  // Required fields
-  if (!obj.username || typeof obj.username !== 'string' || obj.username.length < 3 || obj.username.length > 50) {
-    errors.push({ field: 'username', message: 'Username must be string 3-50 chars' });
-  }
-  if (!obj.password || typeof obj.password !== 'string' || obj.password.length < 6) {
-    errors.push({ field: 'password', message: 'Password is required and must be min 6 chars' });
-  }
-  // XSS/SQL injection
-  ['username', 'firstName', 'lastName', 'email', 'password', 'phone'].forEach(field => {
-    if (obj[field] && containsDangerousPatterns(obj[field])) {
-      errors.push({ field, message: 'Dangerous input detected' });
-    }
-  });
-  // Email format
-  if (obj.email && !/^.+@.+\..+$/.test(obj.email)) {
-    errors.push({ field: 'email', message: 'Invalid email format' });
-  }
-  // userStatus
-  if (obj.userStatus !== undefined && ![0,1,2].includes(obj.userStatus)) {
-    errors.push({ field: 'userStatus', message: 'Invalid userStatus value' });
-  }
-  if (JSON.stringify(obj).length > 8192) {
-    errors.push({ field: '_body', message: 'Payload too large' });
-  }
-  return errors;
-}
-
-function strictlyValidateLogin(qp) {
-  let errors = [];
-  if (
-    !qp.username ||
-    typeof qp.username !== 'string' ||
-    qp.username.length < 3 ||
-    qp.username.length > 50
-  ) {
-    errors.push({ field: 'username', message: 'Username must be string 3-50 chars' });
-  }
-  if (!qp.password || typeof qp.password !== 'string' || qp.password.length < 6) {
-    errors.push({ field: 'password', message: 'Password must be min 6 chars' });
-  }
-  if (containsDangerousPatterns(qp.username)) {
-    errors.push({ field: 'username', message: 'Dangerous input detected' });
-  }
-  if (containsDangerousPatterns(qp.password)) {
-    errors.push({ field: 'password', message: 'Dangerous input detected' });
-  }
-  if (JSON.stringify(qp).length > 512 || (qp.username && qp.username.length > 200)) {
-    errors.push({ field: '_body', message: 'Payload too large' });
-  }
-  return errors;
-}
-
-//-----------------------------------------------------
-// AUTH Middleware - APIs that require auth (api_key + Bearer)
-//-----------------------------------------------------
-function requireAuth(apiScopes) {
-  return (req, res, next) => {
-    // Accept either: api_key header or Authorization Bearer token
-    const apiKey = req.headers['api_key'];
-    const authHeader = req.headers['authorization'];
-    const bearerMatch = authHeader && authHeader.match(/^Bearer (.+)$/);
-
-    // Implement logic: BOTH api_key AND Bearer for protected endpoints
-    if (!apiKey || !authHeader || !bearerMatch) {
-      return res
-        .status(401)
-        .json(error(401, 'Authentication required'));
+    // Strict schema validation: only allowed fields
+    let schema;
+    let validator;
+    if (type === 'Pet') {
+      schema = schemas.Pet;
+      validator = validatorPet;
+    } else if (type === 'NewPet') {
+      schema = schemas.NewPet;
+      validator = validatorNewPet;
+    } else if (type === 'User') {
+      schema = schemas.User;
+      validator = validatorUser;
+    } else {
+      return res.status(500).json(errorJson(500, 'Server misconfigured validation'));
     }
 
-    if (apiKey !== API_KEY_DEFAULT) {
-      return res
-        .status(401)
-        .json(error(401, 'Invalid API key'));
-    }
-    const token = bearerMatch[1];
-    if (token === 'expired-token') {
-      return res
-        .status(401)
-        .json(error(401, 'Token expired'));
-    }
-    // Accept ACCESS_TOKEN or dynamically generated tokens from login
-    if (
-      token !== process.env.ACCESS_TOKEN &&
-      token !== 'fake-token' &&
-      !Object.values(tokens).some(t => t.token === token)
-    ) {
-      return res
-        .status(401)
-        .json(error(401, 'Invalid token'));
+    // Ajv validation
+    const valid = validator(req.body);
+    if (!valid || errors.length > 0) {
+      const ajvErrors = (validator.errors || []).map(e => {
+        return { field: e.instancePath.slice(1), message: e.message };
+      });
+      return res.status(422).json(validationError([...errors, ...ajvErrors]));
     }
     next();
   };
 }
 
-//-----------------------------------------------------
-// Rate Limiter (per endpoint, off during test mode)
-//-----------------------------------------------------
-let getPetsRequestCount = 0;
+// --- RATE LIMIT ---
+let rateLimits = {};
 function rateLimitMiddleware(req, res, next) {
   if (!ENABLE_RATE_LIMIT || IS_TEST_ENV) return next();
-  getPetsRequestCount++;
-  if (getPetsRequestCount > RATE_LIMIT_MAX) {
-    return res.status(429).json(error(429, 'Too Many Requests'));
+  const route = req.baseUrl + req.path;
+  rateLimits[route] = (rateLimits[route] || 0) + 1;
+  if (rateLimits[route] > RATE_LIMIT_MAX) {
+    return res.status(429).json(errorJson(429, 'Too Many Requests'));
   }
   next();
 }
 
-// Reset counters every hour (basic simulation)
-setInterval(() => {
-  getPetsRequestCount = 0;
-}, 3600000);
+// --- SERVER SETUP ---
+const app = express();
 
-//-----------------------------------------------------
-// Endpoint Implementation
-//-----------------------------------------------------
+app.use(cors());
+app.use((req, res, next) => {
+  res.setHeader('X-Server', 'PetStoreMock');
+  next();
+});
+app.use(bodyParser.json({ limit: '2mb' }));
 
+// Error middleware for malformed JSON
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json(errorJson(400, 'Malformed JSON'));
+  }
+  next();
+});
+app.use(morgan('dev'));
+
+// --- ENDPOINTS BEGIN ---
+
+
+// List all pets
 app.get(`${BASE_PATH}/pets`, rateLimitMiddleware, (req, res) => {
-  // Support ?limit, ?status, ?category
-  let { limit, status, category } = req.query;
-  let data = pets.slice();
-  if (status) {
-    data = data.filter(pet => pet.status === status);
+  // Simulate failure for injected 'fail-500' status query param
+  if (req.query.status && req.query.status === 'fail-500') {
+    return res.status(500).json(errorJson(500, 'Internal Server Error'));
   }
-  if (category) {
-    data = data.filter(
-      pet =>
-        pet.category &&
-        typeof pet.category.name === 'string' &&
-        pet.category.name === category
-    );
-  }
-  let totalCount = data.length;
-  if (limit !== undefined) {
-    limit = Number(limit);
-    if (
-      isNaN(limit) ||
-      limit < 1 ||
-      limit > 100
-    ) {
-      return res.status(400).json(error(400, 'Invalid limit parameter'));
+
+  let result = pets.slice();
+  // Filtering & query param validation
+  if (req.query.status) {
+    if (!['available', 'pending', 'sold'].includes(req.query.status)) {
+      return res.status(400).json(errorJson(400, 'Invalid status filter'));
     }
-    data = data.slice(0, limit);
+    result = result.filter(p => p.status === req.query.status);
   }
-  // ETag/If-None-Match
-  const etag = PETS_ETAG;
-  const lastModified = new Date(Date.now() - 2000).toUTCString();
-  if (req.headers['if-none-match'] === etag) {
-    return res.status(304).end();
+  if (req.query.category) {
+    if (typeof req.query.category !== 'string' || req.query.category.length < 1 || req.query.category.length > 50) {
+      return res.status(400).json(errorJson(400, 'Invalid category'));
+    }
+    result = result.filter(p => p.category && p.category.name === req.query.category);
   }
-  if (req.headers['if-modified-since'] && new Date(req.headers['if-modified-since']) >= new Date(lastModified)) {
-    return res.status(304).end();
+  if (req.query.limit) {
+    let limit = Number(req.query.limit);
+    if (isNaN(limit) || limit < 1 || limit > 100) {
+      return res.status(400).json(errorJson(400, 'Invalid limit'));
+    }
+    result = result.slice(0, limit);
+  } else {
+    result = result.slice(0, 20); // default limit
   }
-  res.set('X-Total-Count', String(totalCount));
-  res.set('ETag', etag);
-  res.set('Last-Modified', lastModified);
-  res.json(data);
+  res.setHeader('X-Total-Count', pets.length);
+  res.setHeader('Content-Type', 'application/json');
+  res.send(result);
 });
 
-app.head(`${BASE_PATH}/pets`, (req, res) => {
-  res.status(405).json(error(405, 'Method Not Allowed'));
-});
-app.patch(`${BASE_PATH}/pets`, (req, res) => {
-  res.status(405).json(error(405, 'Method Not Allowed'));
-});
-
-app.post(`${BASE_PATH}/pets`, requireAuth(['write:pets', 'read:pets']), (req, res) => {
-  if (req.headers['content-type'] !== 'application/json' && req.headers['content-type'] !== 'application/xml') {
-    return res.status(415).json(error(415, 'Unsupported Content-Type'));
-  }
-  if (
-    !req.body ||
-    typeof req.body !== 'object'
-  ) {
-    return res.status(400).json(error(400, 'Invalid or missing request body'));
-  }
-
-  // Special trigger for 500 error for testing
-  if (req.body.name === '__server_error__') {
-    return res.status(500).json(error(500, 'Internal server error'));
-  }
-
-  const validationErrors = strictlyValidatePet(req.body, true);
-  if (validationErrors.length > 0) {
-    return res.status(422).json(validationError(validationErrors));
-  }
-
-  petIdSequence++;
-  const newPet = {
-    id: petIdSequence,
-    ...req.body
+// Create new pet
+app.post(`${BASE_PATH}/pets`, requirePetAuth, validateBodyMiddleware('NewPet'), (req, res) => {
+  // Create pet object (schema-compliant, assign id)
+  const pet = {
+    ...req.body,
+    id: petsNextId++,
   };
-  pets.push(newPet);
-  res.status(201).json(newPet);
+  pets.push(pet);
+  res.status(201).json(pet);
 });
 
-app.get(`${BASE_PATH}/pets/:petId`, (req, res) => {
-  const { petId } = req.params;
-  const pidNum = Number(petId);
-  if (isNaN(pidNum) || pidNum < 1) return res.status(400).json(error(400, 'Invalid ID'));
-  const pet = pets.find(p => p.id === pidNum);
-  if (!pet) return res.status(404).json(error(404, 'Pet not found'));
+// Unsupported PATCH, HEAD
+app.patch(`${BASE_PATH}/pets`, (req, res) => {
+  res.status(405).json(errorJson(405, 'Method Not Allowed'));
+});
+app.head(`${BASE_PATH}/pets`, (req, res) => {
+  res.status(405).json(errorJson(405, 'Method Not Allowed'));
+});
+
+// Get pet by ID
+app.get(`${BASE_PATH}/pets/:petId`, requirePetAuth, (req, res) => {
+  const petId = Number(req.params.petId);
+  if (!Number.isInteger(petId) || petId < 1) {
+    return res.status(400).json(errorJson(400, 'Invalid ID supplied'));
+  }
+  const pet = pets.find(p => p.id === petId);
+  if (!pet) {
+    return res.status(404).json(errorJson(404, 'Pet not found'));
+  }
   res.json(pet);
 });
 
-app.head(`${BASE_PATH}/pets/:petId`, (req, res) => {
-  res.status(405).json(error(405, 'Method Not Allowed'));
-});
-app.patch(`${BASE_PATH}/pets/:petId`, (req, res) => {
-  res.status(405).json(error(405, 'Method Not Allowed'));
-});
-
-app.put(`${BASE_PATH}/pets/:petId`, requireAuth(['write:pets', 'read:pets']), (req, res) => {
-  const { petId } = req.params;
-  const pidNum = Number(petId);
-  if (isNaN(pidNum) || pidNum < 1) return res.status(400).json(error(400, 'Invalid ID'));
-  const i = pets.findIndex(p => p.id === pidNum);
-  if (i === -1) return res.status(404).json(error(404, 'Pet not found'));
-
-  if (
-    !req.body ||
-    typeof req.body !== 'object'
-  ) {
-    return res.status(400).json(error(400, 'Missing request body'));
+// Update pet by ID
+app.put(`${BASE_PATH}/pets/:petId`, requirePetAuth, validateBodyMiddleware('Pet'), (req, res) => {
+  const petId = Number(req.params.petId);
+  if (!Number.isInteger(petId) || petId < 1) {
+    return res.status(400).json(errorJson(400, 'Invalid ID supplied'));
   }
-  // Validation
-  const validationErrors = strictlyValidatePet(req.body, false);
-  if (validationErrors.length > 0) {
-    return res.status(422).json(validationError(validationErrors));
+  const petIdx = pets.findIndex(p => p.id === petId);
+  if (petIdx === -1) {
+    return res.status(404).json(errorJson(404, 'Pet not found'));
   }
-  // Overwrite
-  pets[i] = {
-    ...pets[i],
+  const updatedPet = {
     ...req.body,
-    id: pidNum
+    id: petId,
   };
-  res.json(pets[i]);
+  pets[petIdx] = updatedPet;
+  res.json(updatedPet);
 });
 
-app.delete(`${BASE_PATH}/pets/:petId`, requireAuth(['write:pets']), (req, res) => {
-  const { petId } = req.params;
-  const pidNum = Number(petId);
-  if (isNaN(pidNum) || pidNum < 1) return res.status(400).json(error(400, 'Invalid pet ID'));
-  const i = pets.findIndex(p => p.id === pidNum);
-  if (i === -1) return res.status(404).json(error(404, 'Pet not found'));
-  pets.splice(i, 1);
-  res.status(204).end();
-});
-
-// /pets/{petId}: PATCH and HEAD handled above
-
-//-----------------------------------------------------
-// USERS ENDPOINTS
-//-----------------------------------------------------
-
-app.post(`${BASE_PATH}/users`, (req, res) => {
-  if (req.headers['content-type'] !== 'application/json') {
-    return res.status(415).json(error(415, 'Unsupported Content-Type'));
+// Delete pet by ID
+app.delete(`${BASE_PATH}/pets/:petId`, requirePetAuth, (req, res) => {
+  const petId = Number(req.params.petId);
+  if (!Number.isInteger(petId) || petId < 1) {
+    return res.status(400).json(errorJson(400, 'Invalid pet ID'));
   }
-  if (!req.body || typeof req.body !== 'object') {
-    return res.status(400).json(error(400, 'Missing or invalid request body'));
+  const idx = pets.findIndex(p => p.id === petId);
+  if (idx === -1) {
+    return res.status(404).json(errorJson(404, 'Pet not found'));
   }
-  const validationErrors = strictlyValidateUser(req.body);
-  if (validationErrors.length > 0) {
-    return res.status(422).json(validationError(validationErrors));
-  }
-  userIdSequence++;
-  const newUser = { ...req.body, id: userIdSequence };
-  users.push(newUser);
-  res.status(201).json(newUser);
+  pets.splice(idx, 1);
+  res.status(204).send();
 });
 
-app.head(`${BASE_PATH}/users`, (req, res) => {
-  res.status(405).json(error(405, 'Method Not Allowed'));
+// Unsupported PATCH, HEAD for petId
+app.patch(`${BASE_PATH}/pets/:petId`, (req, res) => {
+  res.status(405).json(errorJson(405, 'Method Not Allowed'));
 });
+app.head(`${BASE_PATH}/pets/:petId`, (req, res) => {
+  res.status(405).json(errorJson(405, 'Method Not Allowed'));
+});
+
+// --- USERS ---
+
+// Create user
+app.post(`${BASE_PATH}/users`, validateBodyMiddleware('User'), (req, res) => {
+  // Uniqueness: simple check
+  if (users.find(u => u.username === req.body.username)) {
+    return res.status(400).json(errorJson(400, 'Username already exists'));
+  }
+  const user = {
+    ...req.body,
+    id: usersNextId++,
+  };
+  // Remove password from output (writeOnly)
+  const userOutput = { ...user };
+  delete userOutput.password;
+  users.push(user);
+  res.status(201).json(userOutput);
+});
+
+// Unsupported PATCH, HEAD for users
 app.patch(`${BASE_PATH}/users`, (req, res) => {
-  res.status(405).json(error(405, 'Method Not Allowed'));
+  res.status(405).json(errorJson(405, 'Method Not Allowed'));
+});
+app.head(`${BASE_PATH}/users`, (req, res) => {
+  res.status(405).json(errorJson(405, 'Method Not Allowed'));
 });
 
-//-----------------------------------------------------
-// USERS LOGIN ENDPOINT
-//-----------------------------------------------------
+// --- LOGIN ---
 app.get(`${BASE_PATH}/users/login`, (req, res) => {
-  // Query: username, password
-  const qp = req.query;
-  const validationErrors = strictlyValidateLogin(qp);
-  if (validationErrors.length > 0) {
-    return res.status(400).json(error(400, 'Invalid username/password'));
+  const { username, password } = req.query;
+  if (!username || !password) {
+    return res.status(400).json(errorJson(400, 'Username and password required'));
   }
-  const user = users.find(u => u.username === qp.username);
-  if (!user || user.password !== qp.password) {
-    return res.status(400).json(error(400, 'Invalid username/password'));
+  if (typeof username !== 'string' || username.length < 3 || username.length > 50) {
+    return res.status(400).json(errorJson(400, 'Invalid username'));
   }
-  // Simulate session token
-  const token = 'tok_' + crypto.randomBytes(18).toString('hex');
-  // Token expiry: 2027
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  tokens[user.username] = { token, expiresAt };
-  res.set('X-Rate-Limit', '500');
-  res.set('X-Expires-After', expiresAt);
-  res.json({ token, expiresAt });
+  if (typeof password !== 'string' || password.length < 6) {
+    return res.status(400).json(errorJson(400, 'Password too short'));
+  }
+  // Dangerous pattern check
+  if (containsDangerousPatterns(username) || containsDangerousPatterns(password)) {
+    return res.status(400).json(errorJson(400, 'Dangerous input detected'));
+  }
+  const user = users.find(u => u.username === username && u.password === password);
+  if (!user) {
+    return res.status(400).json(errorJson(400, 'Invalid username/password'));
+  }
+  // Generate token/fake
+  const token = 'fake-session-token-' + user.id;
+  const expiresAt = new Date(Date.now() + 3600 * 1000).toISOString();
+  res.setHeader('X-Rate-Limit', '1000');
+  res.setHeader('X-Expires-After', expiresAt);
+  return res.status(200).json({ token, expiresAt });
 });
 
-app.head(`${BASE_PATH}/users/login`, (req, res) => {
-  res.status(405).json(error(405, 'Method Not Allowed'));
-});
-app.patch(`${BASE_PATH}/users/login`, (req, res) => {
-  res.status(405).json(error(405, 'Method Not Allowed'));
-});
-
-//-----------------------------------------------------
-// Error: unsupported method fallback for any known endpoint
-//-----------------------------------------------------
-function unsupportedMethodHandler(req, res) {
-  res.status(405).json(error(405, 'Method Not Allowed'));
-}
-
-[
-  [`${BASE_PATH}/pets`, ['head', 'patch']],
-  [`${BASE_PATH}/pets/:petId`, ['head', 'patch']],
-  [`${BASE_PATH}/users`, ['head', 'patch']],
-  [`${BASE_PATH}/users/login`, ['head', 'patch']]
-].forEach(([route, methods]) => {
-  methods.forEach(method => {
-    app[method](route, unsupportedMethodHandler);
-  });
+// --- OPTIONS CORS (generic handler) ---
+app.options('*', cors(), (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,api_key');
+  res.status(200).end();
 });
 
-//-----------------------------------------------------
-// Error Middleware
-//-----------------------------------------------------
+// --- Global 404 fallback ---
 app.use((req, res) => {
-  // catch-all 404
-  res.status(404).json(error(404, 'Not Found'));
+  res.status(404).json(errorJson(404, 'Not Found: ' + req.originalUrl));
 });
 
-//-----------------------------------------------------
-// Startup Logging
-//-----------------------------------------------------
+// --- Startup logging ---
 function logStartup() {
-  console.log(`\n--- Pet Store Mock Server ---`);
-  console.log(`Listening on: http://localhost:${PORT}${BASE_PATH}`);
-  console.log(`Test Mode: ${IS_TEST_ENV}`);
-  console.log(`API Key: "${API_KEY_DEFAULT}"`);
-  console.log(`Rate Limits enabled: ${ENABLE_RATE_LIMIT} (max: ${RATE_LIMIT_MAX})`);
-  console.log(`Available endpoints:`);
+  console.log('\n🐾 Pet Store Mock Server is running!');
+  console.log('URL: http://localhost:' + PORT + BASE_PATH);
+  console.log('Port:', PORT);
+  console.log('API_KEY_DEFAULT:', API_KEY_DEFAULT);
+  console.log('Rate Limiting:', ENABLE_RATE_LIMIT ? `Enabled (${RATE_LIMIT_MAX}/route)` : 'Disabled');
+  console.log('Test Mode:', IS_TEST_ENV ? 'ON' : 'OFF');
+  console.log('Available endpoints:');
   [
-    'GET     /v1/pets',
-    'POST    /v1/pets',
-    'GET     /v1/pets/{petId}',
-    'PUT     /v1/pets/{petId}',
-    'DELETE  /v1/pets/{petId}',
-    'POST    /v1/users',
-    'GET     /v1/users/login'
-  ].forEach(ep => console.log(`  - ${ep}`));
+    'GET    /pets',
+    'POST   /pets',
+    'GET    /pets/:petId',
+    'PUT    /pets/:petId',
+    'DELETE /pets/:petId',
+    'POST   /users',
+    'GET    /users/login'
+  ].forEach(ep => console.log('   ' + BASE_PATH + ep.replace(' ', '')));
+  console.log();
 }
+logStartup();
 
-// Log each incoming request (minimal)
-app.use((req, res, next) => {
-  if (!IS_TEST_ENV) {
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
-  }
-  next();
+// --- Start ---
+app.listen(PORT, () => {
+  // nothing, see logStartup
 });
 
-//-----------------------------------------------------
-// Start Server
-//-----------------------------------------------------
-app.listen(PORT, () => logStartup());
+module.exports = app;

@@ -1,38 +1,75 @@
 {
   "summary": {
-    "totalTests": 65,
+    "totalTests": 60,
     "passed": 0,
-    "failed": 64,
-    "skipped": 1,
-    "totalExecutionTime": 939,
-    "totalTestTime": 51,
-    "averageTimePerTest": 0.7846153846153846
+    "failed": 60,
+    "skipped": 0,
+    "totalExecutionTime": 1011,
+    "totalTestTime": 41,
+    "averageTimePerTest": 0.6833333333333333
   },
   "categories": {
-    "Uncategorized": {
-      "General": {
+    "Functional & Endpoint Coverage": {
+      "Positive test cases": {
         "passed": 0,
-        "failed": 64,
-        "skipped": 1,
+        "failed": 2,
+        "skipped": 0,
         "tests": [
           {
-            "title": "Pet Store API Endpoints /pets GET /pets returns 200 with list of pets and matches schema",
+            "title": "🐾 /pets endpoint GET /pets should return 200 and list of pets",
             "status": "failed",
-            "duration": 5,
+            "duration": 7,
             "failureMessages": [
               "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets GET /pets returns pets with pagination (limit=2)",
+            "title": "[smoke] Pet creation smoke test should create and GET pet",
             "status": "failed",
-            "duration": 2,
+            "duration": 1,
             "failureMessages": [
               "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
             ]
-          },
+          }
+        ]
+      },
+      "Pagination & bulk operations": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
           {
-            "title": "Pet Store API Endpoints /pets GET /pets returns 400 for invalid `limit` query",
+            "title": "🐾 /pets endpoint GET /pets should support pagination (limit)",
+            "status": "failed",
+            "duration": 3,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Domain-specific endpoints": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint GET /pets should filter by status",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "CRUD operations (POST)": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint POST /pets should create pet with valid data (201)",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
@@ -40,23 +77,69 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets GET /pets filters pets by status",
+            "title": "👤 /users endpoint POST /users should create user, validate schema",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
               "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
             ]
-          },
+          }
+        ]
+      },
+      "CRUD operations (GET)": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
           {
-            "title": "Pet Store API Endpoints /pets GET /pets filters pets by category",
+            "title": "🐾 /pets/{petId} endpoint GET /pets/{petId} returns correct pet",
             "status": "failed",
-            "duration": 2,
+            "duration": 0,
             "failureMessages": [
               "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
             ]
-          },
+          }
+        ]
+      },
+      "CRUD operations (PUT)": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
           {
-            "title": "Pet Store API Endpoints /pets GET /pets HEAD /pets returns 405 (unsupported)",
+            "title": "🐾 /pets/{petId} endpoint PUT /pets/{petId} updates pet",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "CRUD operations (DELETE)": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets/{petId} endpoint DELETE /pets/{petId} should delete pet",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      }
+    },
+    "Negative & Error Handling": {
+      "Invalid request bodies or headers": {
+        "passed": 0,
+        "failed": 5,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint GET /pets should reject invalid limit",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -64,7 +147,15 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets GET /pets PATCH /pets returns 405 (unsupported)",
+            "title": "🐾 /pets/{petId} endpoint GET /pets/{petId} with invalid id returns 400",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          },
+          {
+            "title": "🐾 /pets/{petId} endpoint GET /pets/{petId} with non-existent id returns 404",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -72,7 +163,7 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets creates pet and returns 201 + schema",
+            "title": "🐾 /pets/{petId} endpoint DELETE /pets/{petId} with invalid id returns 400",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
@@ -80,7 +171,22 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets rejects extra/unexpected fields (422)",
+            "title": "🐾 /pets/{petId} endpoint DELETE /pets/{petId} with non-existent id returns 404",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Unsupported HTTP methods (PATCH, HEAD)": {
+        "passed": 0,
+        "failed": 4,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint GET /pets should reject PATCH method with 405",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
@@ -88,7 +194,15 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets rejects invalid enum status (422)",
+            "title": "🐾 /pets endpoint GET /pets should reject HEAD method with 405",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          },
+          {
+            "title": "🐾 /pets/{petId} endpoint PATCH and HEAD unsupported for /pets/{petId}",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -96,7 +210,84 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets rejects XSS (400/422)",
+            "title": "👤 /users endpoint should reject unsupported method",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Unsupported content types": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint GET /pets should reject unsupported content type on POST",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Simulated server errors (e.g., 500)": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint GET /pets should return 500 on internal server error simulation",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Malformed JSON payloads": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint POST /pets should reject invalid/malformed JSON (400)",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      }
+    },
+    "Performance & Rate Limiting": {
+      "Rate limiting": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint GET /pets Rate limiting should trigger 429 after too many requests (rate limiter only)",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Cache validation (ETag, If-Modified-Since)": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint GET /pets should support ETag cache headers",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
@@ -104,7 +295,47 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets rejects SQL injection payloads (400/422)",
+            "title": "🐾 /pets endpoint GET /pets should support If-Modified-Since cache",
+            "status": "failed",
+            "duration": 3,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      }
+    },
+    "Security & Edge Cases": {
+      "CORS and CSRF handling": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint GET /pets should include proper CORS headers",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          },
+          {
+            "title": "🔒 Security & Edge Cases should handle CORS appropriately",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "SQL injection": {
+        "passed": 0,
+        "failed": 6,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint POST /pets should reject dangerous SQL/XSS inputs",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -112,7 +343,7 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets rejects Content-Type header not JSON/XML (415)",
+            "title": "🐾 /pets/{petId} endpoint PUT /pets/{petId} with dangerous input",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
@@ -120,7 +351,7 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets rejects malformed JSON (400)",
+            "title": "👤 /users endpoint POST /users with dangerous input is rejected",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -128,7 +359,149 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets rejects missing authentication (401)",
+            "title": "🔑 /users/login endpoint GET /users/login with dangerous input",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          },
+          {
+            "title": "🔒 Security & Edge Cases should reject SQL/XSS on pet, user, login",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          },
+          {
+            "title": "🔒 Security & Edge Cases should reject injection via category, tag fields",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Large or deeply nested JSON payloads": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint POST /pets should reject large deeply nested payload",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Missing or invalid Content-Type headers": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint POST /pets should reject if content-type not specified",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          },
+          {
+            "title": "🔒 Security & Edge Cases should reject missing Content-Type on all endpoints",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      }
+    },
+    "Authentication & Authorization": {
+      "Missing multiple credentials (e.g., API key + OAuth)": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint POST /pets should require both auth methods for pet creation",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Missing credentials": {
+        "passed": 0,
+        "failed": 4,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets/{petId} endpoint DELETE /pets/{petId} missing credentials",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          },
+          {
+            "title": "🔑 /users/login endpoint GET /users/login with invalid username returns 400",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          },
+          {
+            "title": "🔑 /users/login endpoint GET /users/login with missing username",
+            "status": "failed",
+            "duration": 1,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          },
+          {
+            "title": "🔑 /users/login endpoint GET /users/login with missing password",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Valid authentication": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🔑 /users/login endpoint GET /users/login with valid credentials",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      }
+    },
+    "Validation Rules": {
+      "Cross-field validation": {
+        "passed": 0,
+        "failed": 5,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint POST /pets should reject missing required fields (400/422)",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -136,15 +509,7 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets rejects only OAuth without API key (401)",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets POST /pets rejects only API key without OAuth (401)",
+            "title": "🐾 /pets/{petId} endpoint PUT /pets/{petId} with invalid data triggers 422",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -152,7 +517,7 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets rejects expired token (simulate 401)",
+            "title": "🐾 /pets/{petId} endpoint PUT /pets/{petId} with missing required fields triggers 422/400",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
@@ -160,7 +525,7 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets PATCH /pets returns 405",
+            "title": "👤 /users endpoint POST /users missing required fields (username/password)",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -168,7 +533,22 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets POST /pets triggers simulated 500",
+            "title": "🔑 /users/login endpoint GET /users/login with short password returns 400",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Unexpected or extra fields": {
+        "passed": 0,
+        "failed": 3,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "🐾 /pets endpoint POST /pets should reject extra/unexpected fields (strict schema)",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
@@ -176,7 +556,7 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets POST /pets limit response body size",
+            "title": "🐾 /pets/{petId} endpoint PUT /pets/{petId} with extra fields triggers 422",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -184,199 +564,22 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /pets Rate Limiting returns 429 when rate limit exceeded on GET /pets",
-            "status": "pending",
-            "duration": 0,
-            "failureMessages": []
-          },
-          {
-            "title": "Pet Store API Endpoints /pets Cache Validation should support ETag and If-None-Match on GET /pets",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets Cache Validation should support If-Modified-Since on GET /pets",
-            "status": "failed",
-            "duration": 6,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} GET /pets/{petId} returns 200 and matches pet schema",
-            "status": "failed",
-            "duration": 2,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} GET /pets/{petId} with non-existent ID returns 404",
+            "title": "👤 /users endpoint POST /users with extra field triggers strict validation",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
               "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
             ]
-          },
+          }
+        ]
+      },
+      "Invalid enum values": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "tests": [
           {
-            "title": "Pet Store API Endpoints /pets/{petId} GET /pets/{petId} with invalid ID returns 400",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} HEAD /pets/{petId} returns 405 (unsupported)",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} PATCH /pets/{petId} returns 405",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} PUT /pets/{petId} updates pet and returns 200 + schema",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} PUT /pets/{petId} with extra field returns 422",
-            "status": "failed",
-            "duration": 0,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} PUT /pets/{petId} with invalid enum returns 422",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} PUT /pets/{petId} with SQL injection payload returns 400/422",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} PUT /pets/{petId} with XSS payload returns 400/422",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} PUT /pets/{petId} missing authentication returns 401",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} DELETE /pets/{petId} returns 204 (pet deleted)",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} DELETE /pets/{petId} with non-existent ID returns 404",
-            "status": "failed",
-            "duration": 0,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} DELETE /pets/{petId} with invalid ID returns 400",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} DELETE /pets/{petId} missing authentication returns 401",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} DELETE /pets/{petId} with XSS value returns 400/422",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} DELETE /pets/{petId} with PATCH returns 405",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /pets/{petId} DELETE /pets/{petId} with HEAD returns 405",
-            "status": "failed",
-            "duration": 0,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)",
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /users POST /users creates user and returns 201 + schema",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /users POST /users with extra fields returns 422 or 400",
+            "title": "🐾 /pets endpoint POST /pets should reject invalid status enum",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -384,15 +587,39 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /users POST /users with invalid values returns 422",
+            "title": "👤 /users endpoint POST /users with enum out of range (userStatus)",
+            "status": "failed",
+            "duration": 0,
+            "failureMessages": [
+              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
+            ]
+          }
+        ]
+      },
+      "Invalid nested objects or arrays": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "👤 /users endpoint POST /users with invalid nested object",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
               "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
             ]
-          },
+          }
+        ]
+      }
+    },
+    "Response Validation": {
+      "Response time thresholds": {
+        "passed": 0,
+        "failed": 4,
+        "skipped": 0,
+        "tests": [
           {
-            "title": "Pet Store API Endpoints /users POST /users with XSS payload returns 400/422",
+            "title": "🐾 /pets endpoint POST /pets should respond within 2 seconds",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -400,23 +627,7 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /users POST /users with SQL injection payload returns 400/422",
-            "status": "failed",
-            "duration": 0,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /users HEAD /users returns 405 (unsupported)",
-            "status": "failed",
-            "duration": 0,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /users PATCH /users returns 405 (unsupported)",
+            "title": "🐾 /pets/{petId} endpoint should respond within 2 seconds",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
@@ -424,7 +635,7 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /users POST /users with malformed JSON returns 400",
+            "title": "👤 /users endpoint should respond within 2 seconds",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -432,15 +643,22 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /users POST /users with wrong content type returns 415",
+            "title": "🔑 /users/login endpoint should respond within 2 seconds",
             "status": "failed",
-            "duration": 1,
+            "duration": 0,
             "failureMessages": [
               "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
             ]
-          },
+          }
+        ]
+      },
+      "Sensitive data checks": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "tests": [
           {
-            "title": "Pet Store API Endpoints /users/login GET /users/login authenticates user, returns token and headers",
+            "title": "🐾 /pets/{petId} endpoint should not leak secret fields in response",
             "status": "failed",
             "duration": 0,
             "failureMessages": [
@@ -448,103 +666,39 @@
             ]
           },
           {
-            "title": "Pet Store API Endpoints /users/login GET /users/login with wrong password returns 400",
+            "title": "👤 /users endpoint should not leak password in user response",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
               "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
             ]
-          },
+          }
+        ]
+      }
+    },
+    "Integration & Workflow Scenarios": {
+      "Multi-step user workflows": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
           {
-            "title": "Pet Store API Endpoints /users/login GET /users/login with missing username returns 400",
-            "status": "failed",
-            "duration": 0,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /users/login GET /users/login with XSS payload returns 400/422",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /users/login PATCH /users/login returns 405",
-            "status": "failed",
-            "duration": 0,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /users/login HEAD /users/login returns 405 (unsupported)",
+            "title": "🛒 Integration & user-pet workflow User can be created, can log in, and pet can be added, deleted, queried",
             "status": "failed",
             "duration": 1,
             "failureMessages": [
               "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
             ]
-          },
+          }
+        ]
+      },
+      "Rollback or recovery scenarios": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "tests": [
           {
-            "title": "Pet Store API Endpoints /users/login GET /users/login with SQL injection returns 400/422",
-            "status": "failed",
-            "duration": 0,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints /users/login GET /users/login with large nested payload returns 400/422",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints Integration workflow: create user, login, place pet Authenticated user can create a pet",
-            "status": "failed",
-            "duration": 0,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints Integration workflow: create user, login, place pet Failed workflow triggers rollback (pet not created)",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints Security & Edge Cases CORS headers are present",
-            "status": "failed",
-            "duration": 0,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints Security & Edge Cases Rejects deeply nested objects in pet name",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints Security & Edge Cases POST /pets with large body returns 400/413/422",
-            "status": "failed",
-            "duration": 1,
-            "failureMessages": [
-              "AggregateError: at internalConnectMultiple (node:net:1134:18) at afterConnectMultiple (node:net:1715:7)"
-            ]
-          },
-          {
-            "title": "Pet Store API Endpoints Security & Edge Cases CSRF protection: missing Origin/Referer should still allow GET",
+            "title": "🛒 Integration & user-pet workflow Rollback scenario: failed PUT cancels update",
             "status": "failed",
             "duration": 0,
             "failureMessages": [

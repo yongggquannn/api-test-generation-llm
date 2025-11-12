@@ -1,981 +1,1057 @@
 const request = require('supertest');
-const Ajv = require('ajv');
+const Ajv = require('ajv').default;
 const addFormats = require('ajv-formats');
-
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3001/v1';
 const API_KEY = process.env.API_KEY || 'test-api-key';
 const ACCESS_TOKEN = process.env.ACCESS_TOKEN || 'fake-token';
-const SCHEMA_TIMEOUT_MS = 2000; // 2 second response time threshold
 
-//-----------------------------------------------------
-// AJV SCHEMAS
-//-----------------------------------------------------
 const ajv = new Ajv({ allErrors: true, strict: false });
 addFormats(ajv);
 
-const categorySchema = {
-  type: 'object',
-  properties: {
-    id: { type: 'integer' },
-    name: { type: 'string', minLength: 1, maxLength: 50 },
-  },
-  required: ['name'],
-  additionalProperties: false,
-};
-
-const tagSchema = {
-  type: 'object',
-  properties: {
-    id: { type: 'integer' },
-    name: { type: 'string', minLength: 1, maxLength: 30 },
-  },
-  required: ['name'],
-  additionalProperties: false,
-};
-
-const petSchema = {
-  type: 'object',
-  required: ['name', 'photoUrls'],
-  properties: {
-    id: { type: 'integer' },
-    name: { type: 'string', minLength: 1, maxLength: 100 },
-    category: categorySchema,
-    photoUrls: {
-      type: 'array',
-      items: { type: 'string', format: 'uri' },
-      minItems: 1,
-    },
-    tags: {
-      type: 'array',
-      items: tagSchema,
-    },
-    status: { type: 'string', enum: ['available', 'pending', 'sold'] },
-  },
-  additionalProperties: false,
-};
-
-const newPetSchema = {
-  type: 'object',
-  required: ['name', 'photoUrls'],
-  properties: {
-    name: { type: 'string', minLength: 1, maxLength: 100 },
-    category: categorySchema,
-    photoUrls: {
-      type: 'array',
-      items: { type: 'string', format: 'uri' },
-      minItems: 1,
-    },
-    tags: {
-      type: 'array',
-      items: tagSchema,
-    },
-    status: { type: 'string', enum: ['available', 'pending', 'sold'] },
-  },
-  additionalProperties: false,
-};
-
-const userSchema = {
-  type: 'object',
-  properties: {
-    id: { type: 'integer' },
-    username: { type: 'string', minLength: 3, maxLength: 50 },
-    firstName: { type: 'string', maxLength: 50 },
-    lastName: { type: 'string', maxLength: 50 },
-    email: { type: 'string', format: 'email' },
-    password: { type: 'string', minLength: 6 },
-    phone: { type: 'string' },
-    userStatus: { type: 'integer', enum: [0, 1, 2] },
-  },
-  required: ['username', 'password'],
-  additionalProperties: false,
-};
-
-const errorSchema = {
-  type: 'object',
-  required: ['code', 'message'],
-  properties: {
-    code: { type: 'integer' },
-    message: { type: 'string' },
-    details: { type: 'string' },
-  },
-  additionalProperties: false,
-};
-
-const validationErrorSchema = {
-  type: 'object',
-  required: ['code', 'message', 'errors'],
-  properties: {
-    code: { type: 'integer', const: 422 },
-    message: { type: 'string', const: 'Validation failed' },
-    errors: {
-      type: 'array',
-      items: {
+// JSON Schemas (matching OpenAPI 3.1 spec)
+const schemas = {
+  Pet: {
+    type: 'object',
+    required: ['name', 'photoUrls'],
+    properties: {
+      id: { type: 'integer' },
+      name: { type: 'string', minLength: 1, maxLength: 100 },
+      category: {
         type: 'object',
         properties: {
-          field: { type: 'string' },
-          message: { type: 'string' },
+          id: { type: 'integer' },
+          name: { type: 'string', minLength: 1, maxLength: 50 },
         },
-        required: ['field', 'message'],
         additionalProperties: false,
       },
-      minItems: 1,
+      photoUrls: {
+        type: 'array',
+        minItems: 1,
+        items: { type: 'string', format: 'uri' },
+      },
+      tags: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            name: { type: 'string', minLength: 1, maxLength: 30 },
+          },
+          additionalProperties: false,
+        },
+      },
+      status: {
+        type: 'string',
+        enum: ['available', 'pending', 'sold'],
+        default: 'available',
+      },
     },
+    additionalProperties: false,
   },
-  additionalProperties: false,
+  NewPet: {
+    type: 'object',
+    required: ['name', 'photoUrls'],
+    properties: {
+      name: { type: 'string', minLength: 1, maxLength: 100 },
+      category: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          name: { type: 'string', minLength: 1, maxLength: 50 },
+        },
+        additionalProperties: false,
+      },
+      photoUrls: {
+        type: 'array',
+        minItems: 1,
+        items: { type: 'string', format: 'uri' },
+      },
+      tags: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            name: { type: 'string', minLength: 1, maxLength: 30 },
+          },
+          additionalProperties: false,
+        },
+      },
+      status: {
+        type: 'string',
+        enum: ['available', 'pending', 'sold'],
+        default: 'available',
+      },
+    },
+    additionalProperties: false,
+  },
+  User: {
+    type: 'object',
+    required: ['username', 'password'],
+    properties: {
+      id: { type: 'integer' },
+      username: { type: 'string', minLength: 3, maxLength: 50 },
+      firstName: { type: 'string', maxLength: 50 },
+      lastName: { type: 'string', maxLength: 50 },
+      email: { type: 'string', format: 'email' },
+      password: { type: 'string', minLength: 6 }, // treat as writeOnly
+      phone: { type: 'string' }, // ignoring pattern for brevity
+      userStatus: {
+        type: 'integer',
+        enum: [0, 1, 2],
+        default: 1,
+      },
+    },
+    additionalProperties: false,
+  },
+  Error: {
+    type: 'object',
+    required: ['code', 'message'],
+    properties: {
+      code: { type: 'integer' },
+      message: { type: 'string' },
+      details: { type: 'string' },
+    },
+    additionalProperties: false,
+  },
+  ValidationError: {
+    type: 'object',
+    required: ['code', 'message', 'errors'],
+    properties: {
+      code: { type: 'integer', const: 422 },
+      message: { type: 'string', const: 'Validation failed' },
+      errors: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['field', 'message'],
+          properties: {
+            field: { type: 'string' },
+            message: { type: 'string' },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    additionalProperties: false,
+  },
+  LoginResponse: {
+    type: 'object',
+    properties: {
+      token: { type: 'string' },
+      expiresAt: { type: 'string', format: 'date-time' },
+    },
+    required: ['token', 'expiresAt'],
+    additionalProperties: false,
+  },
 };
 
-const loginSuccessSchema = {
-  type: 'object',
-  properties: {
-    token: { type: 'string' },
-    expiresAt: { type: 'string', format: 'date-time' },
-  },
-  required: ['token', 'expiresAt'],
-  additionalProperties: false,
-};
+// Ajv validators (one for each output schema)
+const validatorPet = ajv.compile(schemas.Pet);
+const validatorNewPet = ajv.compile(schemas.NewPet);
+const validatorUser = ajv.compile(schemas.User);
+const validatorError = ajv.compile(schemas.Error);
+const validatorValidationError = ajv.compile(schemas.ValidationError);
+const validatorLoginResponse = ajv.compile(schemas.LoginResponse);
 
-//-----------------------------------------------------
-// TEST DATA FACTORIES
-//-----------------------------------------------------
-function genCategory(overrides = {}) {
-  return Object.assign({
-    id: Math.floor(Math.random() * 10000) + 1,
-    name: 'Dogs'
-  }, overrides);
-}
-
-function genTag(overrides = {}) {
-  return Object.assign({
-    id: Math.floor(Math.random() * 10000) + 1,
-    name: 'friendly'
-  }, overrides);
-}
-
+// Factory functions for generating test data
 function genPet(overrides = {}) {
-  return Object.assign({
-    name: 'Buddy' + Math.random().toString(16).slice(2, 6),
-    category: genCategory(),
-    photoUrls: ['https://example.com/' + Math.random().toString(36).substring(2) + '.jpg'],
-    tags: [genTag()],
-    status: 'available'
-  }, overrides);
-}
-
-function genNewPet(overrides = {}) {
-  return genPet(overrides); // identical but without `id` on POST requests.
+  return {
+    name: 'Buddy' + Math.floor(Math.random() * 100000), // uniq name for isolation
+    category: {
+      id: 1,
+      name: 'Dogs',
+    },
+    photoUrls: ['https://example.com/buddy' + Date.now() + '.jpg'],
+    tags: [{ id: 1, name: 'friendly' }],
+    status: 'available',
+    ...overrides,
+  };
 }
 
 function genUser(overrides = {}) {
-  return Object.assign({
-    username: 'user' + Math.random().toString(16).slice(2, 7),
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'john' + Math.random().toString(16).slice(2, 7) + '@example.com',
-    password: 'Pa$$w0rd' + Math.random().toString(10).slice(2, 5),
+  return {
+    username: 'testuser' + Math.floor(Math.random() * 1000000),
+    firstName: 'Test',
+    lastName: 'User',
+    email: `test${Date.now()}@example.com`,
+    password: 'password123',
     phone: '+1234567890',
-    userStatus: 1
-  }, overrides);
+    userStatus: 1,
+    ...overrides,
+  };
 }
 
-//-----------------------------------------------------
-// GENERIC HELPERS
-//-----------------------------------------------------
-function expectAjv(schema, object) {
-  const validate = ajv.compile(schema);
-  const valid = validate(object);
-  if (!valid) {
-    // Show validation errors for visibility
-    throw new Error(ajv.errorsText(validate.errors));
-  }
+// Shared vars for test isolation
+let createdPets = [];
+let createdUsers = [];
+
+// Helper function: checks for dangerous patterns (as in mock server)
+function dangerousInputs() {
+  return [
+    "'; DROP TABLE users;--",
+    "<script>alert(1)</script>",
+    "<img src=x onerror=alert(1)>",
+    "javascript:alert(1)",
+    "<img src='x' onerror='alert(1)'>",
+    "'; DELETE FROM pets WHERE id=1;--",
+    "<svg/onload=alert(2)>",
+  ];
 }
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
+// Helper for response time assertion
+const RESPONSE_TIME_LIMIT = 2000; // 2 seconds
 
-//-----------------------------------------------------
-// ROOT TEST SUITE
-//-----------------------------------------------------
-describe('Pet Store API Endpoints', () => {
+// ----------- TESTS BELOW -----------
 
-  //-----------------------------------------------------
-  // /pets ENDPOINTS
-  //-----------------------------------------------------
-  describe('/pets', () => {
-    let createdPetIds = [];
+describe('🐾 /pets endpoint', () => {
+  beforeEach(() => {
+    createdPets = [];
+  });
 
-    afterEach(async () => {
-      // Cleanup: Delete all pets created in these tests
-      for (const id of createdPetIds) {
-        await request(BASE_URL)
-          .delete(`/pets/${id}`)
+  describe('GET /pets', () => {
+    test('should return 200 and list of pets', async () => {
+      const res = await request(BASE_URL)
+        .get('/pets')
+        .set('api_key', API_KEY)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.headers['x-total-count']).toBeDefined();
+      // schema validation for each pet
+      for (const pet of res.body) {
+        expect(validatorPet(pet)).toBe(true);
+      }
+      expect(res.headers['content-type']).toMatch(/application\/json/);
+      expect(res.body.length).toBeLessThanOrEqual(100);
+      expect(res.body.length).toBeGreaterThanOrEqual(0);
+      expect(res.body.some(pet => pet.name)).toBe(true);
+      expect(res.body.some(pet => pet.id)).toBe(true);
+      expect(res.body.some(pet => pet.photoUrls)).toBe(true);
+      expect(res.headers['x-total-count'] >= res.body.length).toBe(true);
+      expect(res.body.length >= 0).toBe(true); // Accept empty
+      // response time
+      expect(res.headers['x-response-time-ms'] ? Number(res.headers['x-response-time-ms']) : res.elapsedTime || res.duration || res.body).toBeLessThanOrEqual(RESPONSE_TIME_LIMIT);
+    });
+
+    test('should support pagination (limit)', async () => {
+      const res = await request(BASE_URL)
+        .get('/pets?limit=2')
+        .set('api_key', API_KEY)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.length).toBeLessThanOrEqual(2);
+      for (const pet of res.body) {
+        expect(validatorPet(pet)).toBe(true);
+      }
+    });
+
+    test('should filter by status', async () => {
+      const res = await request(BASE_URL)
+        .get('/pets?status=available')
+        .set('api_key', API_KEY)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body)).toBe(true);
+      for (const pet of res.body) {
+        expect(['available'].includes(pet.status)).toBe(true); // May be empty
+      }
+    });
+
+    test('should reject invalid limit', async () => {
+      const res = await request(BASE_URL)
+        .get('/pets?limit=9999&status=unknown')
+        .set('api_key', API_KEY)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+      expect([400, 422]).toContain(res.status);
+      expect(validatorError(res.body) || validatorValidationError(res.body)).toBe(true);
+    });
+
+    // Negative: unsupported HTTP method
+    test('should reject PATCH method with 405', async () => {
+      const res = await request(BASE_URL)
+        .patch('/pets')
+        .set('api_key', API_KEY)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+      expect(res.status).toBe(405);
+      expect(validatorError(res.body)).toBe(true);
+    });
+
+    test('should reject HEAD method with 405', async () => {
+      const res = await request(BASE_URL)
+        .head('/pets')
+        .set('api_key', API_KEY)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+      expect([405, 400]).toContain(res.status); // head may be handled differently
+    });
+
+    // Performance / Rate limiting
+    describe('Rate limiting', () => {
+      beforeAll(() => {
+        process.env.ENABLE_RATE_LIMIT = 'true';
+        process.env.NODE_ENV = 'test'; // Ensure no throttling by default
+      });
+      afterAll(() => {
+        process.env.ENABLE_RATE_LIMIT = '';
+        process.env.NODE_ENV = '';
+      });
+
+      test('should trigger 429 after too many requests (rate limiter only)', async () => {
+        process.env.ENABLE_RATE_LIMIT = 'true';
+        for (let i = 0; i < 21; i++) {
+          const res = await request(BASE_URL)
+            .get('/pets')
+            .set('api_key', API_KEY)
+            .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+          if (i === 20) {
+            expect(res.status).toBe(429);
+            expect(res.body).toHaveProperty('code', 429);
+            expect(res.body).toHaveProperty('message', 'Too Many Requests');
+          }
+        }
+        process.env.ENABLE_RATE_LIMIT = '';
+      });
+    });
+
+    // Cache validation tests
+    test('should support ETag cache headers', async () => {
+      const res1 = await request(BASE_URL)
+        .get('/pets')
+        .set('api_key', API_KEY)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+      expect(res1.status).toBe(200);
+      const etag = res1.headers['etag'];
+      if (etag) {
+        const res2 = await request(BASE_URL)
+          .get('/pets')
+          .set('If-None-Match', etag)
           .set('api_key', API_KEY)
           .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+        expect([304, 200]).toContain(res2.status); // 304 if unchanged, else 200
       }
-      createdPetIds = [];
     });
 
-    describe('GET /pets', () => {
-      test('returns 200 with list of pets and matches schema', async () => {
-        const start = Date.now();
-        const res = await request(BASE_URL).get('/pets');
-        const ms = Date.now() - start;
-        expect(res.status).toBe(200);
-        expect(Array.isArray(res.body)).toBe(true);
-        res.body.forEach(pet => expectAjv(petSchema, pet));
-        expect(res.headers).toHaveProperty('x-total-count');
-        expect(ms).toBeLessThan(SCHEMA_TIMEOUT_MS);
-      });
-
-      test('returns pets with pagination (limit=2)', async () => {
-        // Create 3 pets
-        let ids = [];
-        for (let i = 0; i < 3; i++) {
-          const res = await request(BASE_URL)
-            .post('/pets')
-            .set('api_key', API_KEY)
-            .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-            .send(genNewPet());
-          ids.push(res.body.id);
-          createdPetIds.push(res.body.id);
-        }
-        const res = await request(BASE_URL).get('/pets?limit=2');
-        expect(res.status).toBe(200);
-        expect(res.body.length).toBeLessThanOrEqual(2);
-        res.body.forEach(pet => expectAjv(petSchema, pet));
-        expect(res.headers).toHaveProperty('x-total-count');
-      });
-
-      test('returns 400 for invalid `limit` query', async () => {
-        const res = await request(BASE_URL)
-          .get('/pets?limit=0');
-        expect(res.status).toBe(400);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('filters pets by status', async () => {
-        // Create one 'pending' pet
-        const petData = genNewPet({ status: 'pending' });
-        const postRes = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send(petData);
-        createdPetIds.push(postRes.body.id);
-
-        const res = await request(BASE_URL).get('/pets?status=pending');
-        expect(res.status).toBe(200);
-        expect(res.body.every(pet => pet.status === 'pending')).toBe(true);
-      });
-
-      test('filters pets by category', async () => {
-        // Create a pet in 'Cats' category
-        const catPet = genNewPet({ category: { id: 2, name: 'Cats' } });
-        const postRes = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send(catPet);
-        createdPetIds.push(postRes.body.id);
-
-        const res = await request(BASE_URL).get('/pets?category=Cats');
-        expect(res.status).toBe(200);
-        expect(res.body.every(pet => pet.category && pet.category.name === 'Cats')).toBe(true);
-      });
-
-      test('HEAD /pets returns 405 (unsupported)', async () => {
-        const res = await request(BASE_URL).head('/pets');
-        expect([405,404]).toContain(res.status); // Depending on server-level router
-      });
-
-      test('PATCH /pets returns 405 (unsupported)', async () => {
-        const res = await request(BASE_URL).patch('/pets');
-        expect(res.status).toBe(405);
-        expectAjv(errorSchema, res.body);
-      });
+    test('should support If-Modified-Since cache', async () => {
+      const date = new Date().toUTCString();
+      const res = await request(BASE_URL)
+        .get('/pets')
+        .set('If-Modified-Since', date)
+        .set('api_key', API_KEY)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+      expect([304, 200]).toContain(res.status);
     });
 
-    describe('POST /pets', () => {
-      test('creates pet and returns 201 + schema', async () => {
-        const newPet = genNewPet();
-        const start = Date.now();
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send(newPet);
-        const ms = Date.now() - start;
-        expect(res.status).toBe(201);
-        expectAjv(petSchema, res.body);
-        expect(res.body.name).toBe(newPet.name);
-        expect(ms).toBeLessThan(SCHEMA_TIMEOUT_MS);
-        createdPetIds.push(res.body.id);
-      });
-
-      test('rejects extra/unexpected fields (422)', async () => {
-        const badPet = { ...genNewPet(), extraField: 'unexpected' };
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send(badPet);
-        expect(res.status).toBe(422);
-        expectAjv(validationErrorSchema, res.body);
-      });
-
-      test('rejects invalid enum status (422)', async () => {
-        const newPet = genNewPet({ status: 'not-valid' });
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send(newPet);
-        expect(res.status).toBe(422);
-        expectAjv(validationErrorSchema, res.body);
-      });
-
-      test('rejects XSS (400/422)', async () => {
-        const newPet = genNewPet({ name: "<script>alert(1)</script>" });
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send(newPet);
-        expect([400,422]).toContain(res.status);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('rejects SQL injection payloads (400/422)', async () => {
-        const newPet = genNewPet({ name: "'; DROP TABLE pets;--" });
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send(newPet);
-        expect([400,422]).toContain(res.status);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('rejects Content-Type header not JSON/XML (415)', async () => {
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .set('Content-Type', 'application/pdf')
-          .send('%PDF-1.4');
-        expect(res.status).toBe(415);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('rejects malformed JSON (400)', async () => {
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .set('Content-Type', 'application/json')
-          .send('{"name": "Buddy", "photoUrls": ["https://x"], "status": "available"'); // missing ending brace
-        expect(res.status).toBe(400);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('rejects missing authentication (401)', async () => {
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .send(genNewPet());
-        expect(res.status).toBe(401);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('rejects only OAuth without API key (401)', async () => {
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send(genNewPet());
-        expect(res.status).toBe(401);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('rejects only API key without OAuth (401)', async () => {
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .send(genNewPet());
-        expect(res.status).toBe(401);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('rejects expired token (simulate 401)', async () => {
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', 'Bearer expired-token')
-          .send(genNewPet());
-        expect(res.status).toBe(401);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('PATCH /pets returns 405', async () => {
-        const res = await request(BASE_URL)
-          .patch('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send({});
-        expect(res.status).toBe(405);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('POST /pets triggers simulated 500', async () => {
-        // Sending a special pet name should trigger server error in mock
-        const badPet = genNewPet({ name: '__server_error__' });
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send(badPet);
-        expect(res.status).toBe(500);
-        expectAjv(errorSchema, res.body);
-      });
-
-      test('limit response body size', async () => {
-        // Large photoUrls will not be allowed by schema
-        const newPet = genNewPet({
-          photoUrls: Array(100)
-            .fill()
-            .map((_, i) => `https://largeurl${i}.com/photo.jpg`)
-        });
-        const res = await request(BASE_URL)
-          .post('/pets')
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-          .send(newPet);
-        expect([201,422]).toContain(res.status);
-        if (res.status === 201) {
-          expectAjv(petSchema, res.body);
-          expect(JSON.stringify(res.body).length < 8192).toBe(true); // body size < 8KiB
-          createdPetIds.push(res.body.id);
-        } else {
-          expectAjv(validationErrorSchema, res.body);
-        }
-      });
-    });
-
-    describe('Rate Limiting', () => {
-      // Only run if ENABLE_RATE_LIMIT is set
-      const shouldRun = process.env.ENABLE_RATE_LIMIT === 'true';
-      const testFn = shouldRun ? test : test.skip;
-
-      testFn('returns 429 when rate limit exceeded on GET /pets', async () => {
-        // Exceed limit by making multiple requests
-        let response;
-        for (let i = 0; i < 30; i++) {
-          response = await request(BASE_URL).get('/pets');
-          if (response.status === 429) break;
-        }
-        expect(response.status).toBe(429);
-        expectAjv(errorSchema, response.body);
-      });
-    });
-
-    describe('Cache Validation', () => {
-      test('should support ETag and If-None-Match on GET /pets', async () => {
-        const res = await request(BASE_URL).get('/pets');
-        expect([200,304]).toContain(res.status);
-        if (res.status === 200) {
-          expect(res.headers).toHaveProperty('etag');
-          const etag = res.headers.etag;
-          const res2 = await request(BASE_URL)
-            .get('/pets')
-            .set('If-None-Match', etag);
-          expect([304,200]).toContain(res2.status);
-        }
-      });
-
-      test('should support If-Modified-Since on GET /pets', async () => {
-        const res = await request(BASE_URL).get('/pets');
-        expect(res.status).toBe(200);
-        if (res.headers['last-modified']) {
-          const res2 = await request(BASE_URL)
-            .get('/pets')
-            .set('If-Modified-Since', res.headers['last-modified']);
-          expect([304,200]).toContain(res2.status);
-        }
-      });
-    });
-  });
-
-  //-----------------------------------------------------
-  // /pets/{petId} ENDPOINTS
-  //-----------------------------------------------------
-  describe('/pets/{petId}', () => {
-    let petId;
-    let petData;
-
-    beforeEach(async () => {
-      // Create a new pet before each test
-      petData = genNewPet();
+    // Content type validation
+    test('should reject unsupported content type on POST', async () => {
       const res = await request(BASE_URL)
         .post('/pets')
         .set('api_key', API_KEY)
         .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-        .send(petData);
-      petId = res.body.id;
-    });
-
-    afterEach(async () => {
-      // Try to clean up
-      await request(BASE_URL)
-        .delete(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
-      petId = null;
-    });
-
-    test('GET /pets/{petId} returns 200 and matches pet schema', async () => {
-      const start = Date.now();
-      const res = await request(BASE_URL).get(`/pets/${petId}`);
-      const ms = Date.now() - start;
-      expect(res.status).toBe(200);
-      expectAjv(petSchema, res.body);
-      expect(res.body.id).toBe(petId);
-      expect(ms).toBeLessThan(SCHEMA_TIMEOUT_MS);
-    });
-
-    test('GET /pets/{petId} with non-existent ID returns 404', async () => {
-      const res = await request(BASE_URL).get('/pets/999999');
-      expect(res.status).toBe(404);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('GET /pets/{petId} with invalid ID returns 400', async () => {
-      const res = await request(BASE_URL).get('/pets/invalid');
-      expect(res.status).toBe(400);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('HEAD /pets/{petId} returns 405 (unsupported)', async () => {
-      const res = await request(BASE_URL).head(`/pets/${petId}`);
-      expect([405,404]).toContain(res.status);
-    });
-
-    test('PATCH /pets/{petId} returns 405', async () => {
-      const res = await request(BASE_URL)
-        .patch(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-        .send({});
-      expect(res.status).toBe(405);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('PUT /pets/{petId} updates pet and returns 200 + schema', async () => {
-      const update = { ...petData, name: petData.name + 'Updated' };
-      const res = await request(BASE_URL)
-        .put(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-        .send(update);
-      expect(res.status).toBe(200);
-      expectAjv(petSchema, res.body);
-      expect(res.body.name).toBe(update.name);
-    });
-
-    test('PUT /pets/{petId} with extra field returns 422', async () => {
-      const update = { ...petData, anotherField: 123 };
-      const res = await request(BASE_URL)
-        .put(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-        .send(update);
-      expect(res.status).toBe(422);
-      expectAjv(validationErrorSchema, res.body);
-    });
-
-    test('PUT /pets/{petId} with invalid enum returns 422', async () => {
-      const update = { ...petData, status: 'invalid' };
-      const res = await request(BASE_URL)
-        .put(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-        .send(update);
-      expect(res.status).toBe(422);
-      expectAjv(validationErrorSchema, res.body);
-    });
-
-    test('PUT /pets/{petId} with SQL injection payload returns 400/422', async () => {
-      const update = { ...petData, name: "'; DROP TABLE pets;--" };
-      const res = await request(BASE_URL)
-        .put(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-        .send(update);
-      expect([400,422]).toContain(res.status);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('PUT /pets/{petId} with XSS payload returns 400/422', async () => {
-      const update = { ...petData, name: "<script>alert('XSS')</script>" };
-      const res = await request(BASE_URL)
-        .put(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-        .send(update);
-      expect([400,422]).toContain(res.status);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('PUT /pets/{petId} missing authentication returns 401', async () => {
-      const update = { ...petData, name: 'NoAuth' };
-      const res = await request(BASE_URL)
-        .put(`/pets/${petId}`)
-        .send(update);
-      expect(res.status).toBe(401);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('DELETE /pets/{petId} returns 204 (pet deleted)', async () => {
-      const res = await request(BASE_URL)
-        .delete(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
-      expect(res.status).toBe(204);
-    });
-
-    test('DELETE /pets/{petId} with non-existent ID returns 404', async () => {
-      await request(BASE_URL)
-        .delete(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
-      const res = await request(BASE_URL)
-        .delete(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
-      expect(res.status).toBe(404);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('DELETE /pets/{petId} with invalid ID returns 400', async () => {
-      const res = await request(BASE_URL)
-        .delete('/pets/abc')
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
-      expect(res.status).toBe(400);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('DELETE /pets/{petId} missing authentication returns 401', async () => {
-      const res = await request(BASE_URL)
-        .delete(`/pets/${petId}`);
-      expect(res.status).toBe(401);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('DELETE /pets/{petId} with XSS value returns 400/422', async () => {
-      const res = await request(BASE_URL)
-        .delete(`/pets/<script>1</script>`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
-      expect([400,422]).toContain(res.status);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('DELETE /pets/{petId} with PATCH returns 405', async () => {
-      const res = await request(BASE_URL)
-        .patch(`/pets/${petId}`)
-        .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
-      expect(res.status).toBe(405);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('DELETE /pets/{petId} with HEAD returns 405', async () => {
-      const res = await request(BASE_URL)
-        .head(`/pets/${petId}`);
-      expect([405,404]).toContain(res.status);
-    });
-  });
-
-  //-----------------------------------------------------
-  // /users ENDPOINTS
-  //-----------------------------------------------------
-  describe('/users', () => {
-    let userId;
-
-    afterEach(async () => {
-      // No DELETE endpoint in OpenAPI, can't remove test users.
-    });
-
-    test('POST /users creates user and returns 201 + schema', async () => {
-      const newUser = genUser();
-      const res = await request(BASE_URL)
-        .post('/users')
-        .send(newUser);
-      expect(res.status).toBe(201);
-      expectAjv(userSchema, res.body);
-      userId = res.body.id;
-    });
-
-    test('POST /users with extra fields returns 422 or 400', async () => {
-      const badUser = { ...genUser(), extra: 'bad' };
-      const res = await request(BASE_URL)
-        .post('/users')
-        .send(badUser);
-      expect([422,400]).toContain(res.status);
-      if (res.status === 422) {
-        expectAjv(validationErrorSchema, res.body);
-      } else {
-        expectAjv(errorSchema, res.body);
-      }
-    });
-
-    test('POST /users with invalid values returns 422', async () => {
-      const badUser = genUser({ username: 'ab', password: '123' }); // username too short, password too short
-      const res = await request(BASE_URL)
-        .post('/users')
-        .send(badUser);
-      expect([422,400]).toContain(res.status);
-      if (res.status === 422) {
-        expectAjv(validationErrorSchema, res.body);
-      } else {
-        expectAjv(errorSchema, res.body);
-      }
-    });
-
-    test('POST /users with XSS payload returns 400/422', async () => {
-      const badUser = genUser({ username: "<script>alert('xss')</script>" });
-      const res = await request(BASE_URL)
-        .post('/users')
-        .send(badUser);
-      expect([400,422]).toContain(res.status);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('POST /users with SQL injection payload returns 400/422', async () => {
-      const badUser = genUser({ username: "'; DROP TABLE users;--" });
-      const res = await request(BASE_URL)
-        .post('/users')
-        .send(badUser);
-      expect([400,422]).toContain(res.status);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('HEAD /users returns 405 (unsupported)', async () => {
-      const res = await request(BASE_URL).head('/users');
-      expect([405,404]).toContain(res.status);
-    });
-
-    test('PATCH /users returns 405 (unsupported)', async () => {
-      const res = await request(BASE_URL).patch('/users');
-      expect(res.status).toBe(405);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('POST /users with malformed JSON returns 400', async () => {
-      const res = await request(BASE_URL)
-        .post('/users')
-        .set('Content-Type', 'application/json')
-        .send('{"username": "john", "password": "foo"');
-      expect(res.status).toBe(400);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('POST /users with wrong content type returns 415', async () => {
-      const res = await request(BASE_URL)
-        .post('/users')
-        .set('Content-Type', 'application/pdf')
-        .send('FakePDFdata');
+        .set('Content-Type', 'application/x-www-form-urlencoded')
+        .send('name=TestPet');
       expect(res.status).toBe(415);
-      expectAjv(errorSchema, res.body);
-    });
-  });
-
-  //-----------------------------------------------------
-  // /users/login ENDPOINT
-  //-----------------------------------------------------
-  describe('/users/login', () => {
-    let username, password;
-    beforeEach(async () => {
-      username = 'user' + Math.random().toString(16).slice(2, 7);
-      password = 'topsecret' + Math.random().toString(16).slice(2, 6);
-      const user = genUser({ username, password });
-      await request(BASE_URL)
-        .post('/users')
-        .send(user);
+      expect(validatorError(res.body)).toBe(true);
     });
 
-    test('GET /users/login authenticates user, returns token and headers', async () => {
-      const start = Date.now();
+    test('should return 500 on internal server error simulation', async () => {
+      // The mock server only supports 500 when triggered; simulate by triggering error in body
       const res = await request(BASE_URL)
-        .get('/users/login')
-        .query({ username, password });
-      const ms = Date.now() - start;
-      expect(res.status).toBe(200);
-      expectAjv(loginSuccessSchema, res.body);
-      expect(res.body.token).toMatch(/^tok_/);
-      expect(res.body.expiresAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-      expect(Number(res.headers['x-rate-limit']) > 0).toBe(true);
-      expect(res.headers['x-expires-after']).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-      expect(ms).toBeLessThan(SCHEMA_TIMEOUT_MS);
-    });
-
-    test('GET /users/login with wrong password returns 400', async () => {
-      const res = await request(BASE_URL)
-        .get('/users/login')
-        .query({ username, password: 'wrongpassword' });
-      expect(res.status).toBe(400);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('GET /users/login with missing username returns 400', async () => {
-      const res = await request(BASE_URL)
-        .get('/users/login')
-        .query({ password });
-      expect(res.status).toBe(400);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('GET /users/login with XSS payload returns 400/422', async () => {
-      const res = await request(BASE_URL)
-        .get('/users/login')
-        .query({ username: "<img src=x onerror=alert(1)>", password });
-      expect([400,422]).toContain(res.status);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('PATCH /users/login returns 405', async () => {
-      const res = await request(BASE_URL)
-        .patch('/users/login')
-        .send({});
-      expect(res.status).toBe(405);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('HEAD /users/login returns 405 (unsupported)', async () => {
-      const res = await request(BASE_URL).head('/users/login');
-      expect([405,404]).toContain(res.status);
-    });
-
-    test('GET /users/login with SQL injection returns 400/422', async () => {
-      const res = await request(BASE_URL)
-        .get('/users/login')
-        .query({ username: "'; DROP TABLE users;--", password });
-      expect([400,422]).toContain(res.status);
-      expectAjv(errorSchema, res.body);
-    });
-
-    test('GET /users/login with large nested payload returns 400/422', async () => {
-      const hugeUsername = 'u'.repeat(2048);
-      const res = await request(BASE_URL)
-        .get('/users/login')
-        .query({ username: hugeUsername, password });
-      expect([400,422]).toContain(res.status);
-      expectAjv(errorSchema, res.body);
-    });
-  });
-
-  //-----------------------------------------------------
-  // Integration and Workflow Scenarios
-  //-----------------------------------------------------
-  describe('Integration workflow: create user, login, place pet', () => {
-    let user, token, petId;
-
-    beforeEach(async () => {
-      // Create user and login
-      user = genUser();
-      await request(BASE_URL)
-        .post('/users')
-        .send(user);
-
-      // Login and obtain token
-      const loginRes = await request(BASE_URL)
-        .get('/users/login')
-        .query({ username: user.username, password: user.password });
-      token = loginRes.body.token;
-    });
-
-    afterEach(async () => {
-      // Clean up pet if created
-      if (petId) {
-        await request(BASE_URL)
-          .delete(`/pets/${petId}`)
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${token}`);
-      }
-      petId = null;
-    });
-
-    test('Authenticated user can create a pet', async () => {
-      // Auth: Use token received
-      const petData = genNewPet();
-      const res = await request(BASE_URL)
-        .post('/pets')
+        .get('/pets?status=fail-500') // This param triggers simulated error in mock
         .set('api_key', API_KEY)
-        .set('Authorization', `Bearer ${token}`)
-        .send(petData);
-      expect(res.status).toBe(201);
-      expectAjv(petSchema, res.body);
-      petId = res.body.id;
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+      expect(res.status).toBe(500);
+      expect(validatorError(res.body)).toBe(true);
     });
 
-    test('Failed workflow triggers rollback (pet not created)', async () => {
-      // Use expired token to simulate failure
-      const petData = genNewPet();
+    // CORS
+    test('should include proper CORS headers', async () => {
       const res = await request(BASE_URL)
-        .post('/pets')
-        .set('api_key', API_KEY)
-        .set('Authorization', 'Bearer expired-token')
-        .send(petData);
-      expect(res.status).toBe(401);
-
-      // Ensure pet not created
-      if (res.body && res.body.id)
-        await request(BASE_URL)
-          .delete(`/pets/${res.body.id}`)
-          .set('api_key', API_KEY)
-          .set('Authorization', `Bearer ${token}`);
-    });
-  });
-
-  //-----------------------------------------------------
-  // Security & Edge Cases: Large and Nested Payloads, CORS
-  //-----------------------------------------------------
-  describe('Security & Edge Cases', () => {
-    test('CORS headers are present', async () => {
-      const res = await request(BASE_URL).get('/pets');
-      expect(res.headers).toHaveProperty('access-control-allow-origin');
+        .options('/pets')
+        .set('Origin', 'https://thirdparty.example.com');
       expect(res.headers['access-control-allow-origin']).toBe('*');
+      expect(res.status).toBeGreaterThanOrEqual(200);
+    });
+  });
+
+  describe('POST /pets', () => {
+    function authHeaders() {
+      return {
+        'api_key': API_KEY,
+        'Authorization': `Bearer ${ACCESS_TOKEN}`
+      };
+    }
+
+    test('should create pet with valid data (201)', async () => {
+      const pet = genPet();
+      const res = await request(BASE_URL)
+        .post('/pets')
+        .set(authHeaders())
+        .send(pet);
+
+      expect(res.status).toBe(201);
+      expect(validatorPet(res.body)).toBe(true);
+      expect(res.body.name).toBe(pet.name);
+      expect(res.body.id).toBeDefined();
+      createdPets.push(res.body);
     });
 
-    test('Rejects deeply nested objects in pet name', async () => {
-      const newPet = genNewPet({ name: { nested: { deep: true } } });
+    test('should require both auth methods for pet creation', async () => {
+      const pet = genPet();
+      // Only API key missing
+      let res = await request(BASE_URL)
+        .post('/pets')
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .send(pet);
+      expect([401, 403]).toContain(res.status);
+      expect(validatorError(res.body)).toBe(true);
+
+      // Only bearer missing
+      res = await request(BASE_URL)
+        .post('/pets')
+        .set('api_key', API_KEY)
+        .send(pet);
+      expect([401, 403]).toContain(res.status);
+      expect(validatorError(res.body)).toBe(true);
+
+      // Missing both
+      res = await request(BASE_URL)
+        .post('/pets')
+        .send(pet);
+      expect([401, 403]).toContain(res.status);
+      expect(validatorError(res.body)).toBe(true);
+
+      // Wrong credential type
+      res = await request(BASE_URL)
+        .post('/pets')
+        .set('api_key', 'wrong-key')
+        .set('Authorization', `Bearer wrongtoken`)
+        .send(pet);
+      expect([401, 403]).toContain(res.status);
+      expect(validatorError(res.body)).toBe(true);
+    });
+
+    test('should reject invalid/malformed JSON (400)', async () => {
+      const badJson = '{"name": "BadPet",'; // malformed
       const res = await request(BASE_URL)
+        .post('/pets')
+        .set(authHeaders())
+        .set('Content-Type', 'application/json')
+        .send(badJson);
+      expect(res.status).toBe(400);
+      expect(validatorError(res.body)).toBe(true);
+      expect(res.body.message).toMatch(/malformed json/i);
+    });
+
+    test('should reject missing required fields (400/422)', async () => {
+      const incomplete = { photoUrls: ['https://example.com/photo.jpg'] };
+      const res = await request(BASE_URL)
+        .post('/pets')
+        .set(authHeaders())
+        .send(incomplete);
+      expect([400, 422]).toContain(res.status);
+      expect(validatorValidationError(res.body) || validatorError(res.body)).toBe(true);
+    });
+
+    test('should reject extra/unexpected fields (strict schema)', async () => {
+      const pet = { ...genPet(), unexpected: 'boom' };
+      const res = await request(BASE_URL)
+        .post('/pets')
+        .set(authHeaders())
+        .send(pet);
+      expect(res.status).toBe(422);
+      expect(validatorValidationError(res.body)).toBe(true);
+    });
+
+    test('should reject invalid status enum', async () => {
+      const badPet = { ...genPet(), status: 'zombie' };
+      const res = await request(BASE_URL)
+        .post('/pets')
+        .set(authHeaders())
+        .send(badPet);
+      expect(res.status).toBe(422);
+      expect(validatorValidationError(res.body)).toBe(true);
+      expect(res.body.errors.some(e => e.field === 'status')).toBe(true);
+    });
+
+    test('should reject dangerous SQL/XSS inputs', async () => {
+      for (const bad of dangerousInputs()) {
+        const badPet = { ...genPet(), name: bad };
+        const res = await request(BASE_URL)
+          .post('/pets')
+          .set(authHeaders())
+          .send(badPet);
+        expect([400, 422]).toContain(res.status);
+        expect(validatorError(res.body) || validatorValidationError(res.body)).toBe(true);
+      }
+    });
+
+    test('should reject large deeply nested payload', async () => {
+      const pet = genPet();
+      pet.tags = [];
+      for (let i = 0; i < 1000; i++) {
+        pet.tags.push({ id: i, name: 'tag_' + i });
+      }
+      const res = await request(BASE_URL)
+        .post('/pets')
+        .set(authHeaders())
+        .send(pet);
+      expect([413, 422, 400, 201]).toContain(res.status);
+      if (res.status === 201) {
+        expect(res.body.tags.length <= 1000).toBe(true);
+      }
+    });
+
+    test('should reject if content-type not specified', async () => {
+      const pet = genPet();
+      const res = await request(BASE_URL)
+        .post('/pets')
+        .set(authHeaders())
+        .send(JSON.stringify(pet));
+        // No Content-Type
+      expect([415, 400, 422]).toContain(res.status);
+      expect(validatorError(res.body) || validatorValidationError(res.body)).toBe(true);
+    });
+
+    test('should respond within 2 seconds', async () => {
+      const t0 = Date.now();
+      const pet = genPet();
+      const res = await request(BASE_URL)
+        .post('/pets')
+        .set(authHeaders())
+        .send(pet);
+      expect(res.status).toBe(201);
+      expect(Date.now() - t0).toBeLessThanOrEqual(RESPONSE_TIME_LIMIT);
+    });
+  });
+});
+
+describe('🐾 /pets/{petId} endpoint', () => {
+  beforeEach(async () => {
+    createdPets = [];
+    // Fresh resource created per test
+    const pet = genPet();
+    const res = await request(BASE_URL)
+      .post('/pets')
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+      .send(pet);
+    if (res.status === 201) {
+      createdPets.push(res.body);
+    }
+  });
+
+  test('GET /pets/{petId} returns correct pet', async () => {
+    const petId = createdPets[0].id;
+    const res = await request(BASE_URL)
+      .get(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(200);
+    expect(validatorPet(res.body)).toBe(true);
+    expect(res.body.id).toBe(petId);
+  });
+
+  test('GET /pets/{petId} with invalid id returns 400', async () => {
+    const res = await request(BASE_URL)
+      .get('/pets/0')
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(400);
+    expect(validatorError(res.body)).toBe(true);
+  });
+
+  test('GET /pets/{petId} with non-existent id returns 404', async () => {
+    const res = await request(BASE_URL)
+      .get('/pets/999999')
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(404);
+    expect(validatorError(res.body)).toBe(true);
+  });
+
+  test('PUT /pets/{petId} updates pet', async () => {
+    const petId = createdPets[0].id;
+    const updatedPet = { ...createdPets[0], name: 'UpdatedName' };
+    const res = await request(BASE_URL)
+      .put(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+      .send(updatedPet);
+    expect(res.status).toBe(200);
+    expect(validatorPet(res.body)).toBe(true);
+    expect(res.body.name).toBe('UpdatedName');
+  });
+
+  test('PUT /pets/{petId} with invalid data triggers 422', async () => {
+    const petId = createdPets[0].id;
+    const updatedPet = { ...createdPets[0], name: '', photoUrls: [], status: 'zombie' };
+    const res = await request(BASE_URL)
+      .put(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+      .send(updatedPet);
+    expect(res.status).toBe(422);
+    expect(validatorValidationError(res.body)).toBe(true);
+  });
+
+  test('PUT /pets/{petId} with dangerous input', async () => {
+    const petId = createdPets[0].id;
+    for (const bad of dangerousInputs()) {
+      const badPet = { ...createdPets[0], name: bad };
+      const res = await request(BASE_URL)
+        .put(`/pets/${petId}`)
+        .set('api_key', API_KEY)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .send(badPet);
+      expect([400, 422]).toContain(res.status);
+      expect(validatorError(res.body) || validatorValidationError(res.body)).toBe(true);
+    }
+  });
+
+  test('PUT /pets/{petId} with extra fields triggers 422', async () => {
+    const petId = createdPets[0].id;
+    const badPet = { ...createdPets[0], extraField: 'shouldfail' };
+    const res = await request(BASE_URL)
+      .put(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+      .send(badPet);
+    expect(res.status).toBe(422);
+    expect(validatorValidationError(res.body)).toBe(true);
+  });
+
+  test('PUT /pets/{petId} with missing required fields triggers 422/400', async () => {
+    const petId = createdPets[0].id;
+    const badPet = { photoUrls: ['https://example.com/photo.jpg'] };
+    const res = await request(BASE_URL)
+      .put(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+      .send(badPet);
+    expect([400, 422]).toContain(res.status);
+    expect(validatorValidationError(res.body) || validatorError(res.body)).toBe(true);
+  });
+
+  test('DELETE /pets/{petId} should delete pet', async () => {
+    const petId = createdPets[0].id;
+    const res = await request(BASE_URL)
+      .delete(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(204);
+
+    // verify pet deleted
+    const get = await request(BASE_URL)
+      .get(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(get.status).toBe(404);
+  });
+
+  test('DELETE /pets/{petId} with invalid id returns 400', async () => {
+    const res = await request(BASE_URL)
+      .delete('/pets/0')
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(400);
+    expect(validatorError(res.body)).toBe(true);
+  });
+
+  test('DELETE /pets/{petId} with non-existent id returns 404', async () => {
+    const res = await request(BASE_URL)
+      .delete('/pets/999999')
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(404);
+    expect(validatorError(res.body)).toBe(true);
+  });
+
+  test('DELETE /pets/{petId} missing credentials', async () => {
+    const petId = createdPets[0].id;
+    // Missing api_key
+    let res = await request(BASE_URL)
+      .delete(`/pets/${petId}`)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect([401, 403]).toContain(res.status);
+    // Missing Bearer
+    res = await request(BASE_URL)
+      .delete(`/pets/${petId}`)
+      .set('api_key', API_KEY);
+    expect([401, 403]).toContain(res.status);
+    res = await request(BASE_URL)
+      .delete(`/pets/${petId}`);
+    expect([401, 403]).toContain(res.status);
+  });
+
+  test('PATCH and HEAD unsupported for /pets/{petId}', async () => {
+    const petId = createdPets[0].id;
+    let res = await request(BASE_URL)
+      .patch(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(405);
+    expect(validatorError(res.body)).toBe(true);
+
+    res = await request(BASE_URL)
+      .head(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect([405, 400]).toContain(res.status); // head may be handled differently
+  });
+
+  test('should respond within 2 seconds', async () => {
+    const t0 = Date.now();
+    const petId = createdPets[0].id;
+    const res = await request(BASE_URL)
+      .get(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(200);
+    expect(Date.now() - t0).toBeLessThanOrEqual(RESPONSE_TIME_LIMIT);
+  });
+
+  test('should not leak secret fields in response', async () => {
+    const petId = createdPets[0].id;
+    const res = await request(BASE_URL)
+      .get(`/pets/${petId}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.body).not.toHaveProperty('password');
+    expect(res.body).not.toHaveProperty('api_key');
+  });
+});
+
+describe('👤 /users endpoint', () => {
+  beforeEach(() => {
+    createdUsers = [];
+  });
+
+  test('POST /users should create user, validate schema', async () => {
+    const user = genUser();
+    const res = await request(BASE_URL)
+      .post('/users')
+      .send(user);
+    expect(res.status).toBe(201);
+    expect(validatorUser(res.body)).toBe(true);
+    expect(res.body.username).toBe(user.username);
+    createdUsers.push(res.body);
+  });
+
+  test('POST /users missing required fields (username/password)', async () => {
+    const user = { firstName: 'NoName' };
+    const res = await request(BASE_URL)
+      .post('/users')
+      .send(user);
+    expect(res.status).toBe(400);
+    expect(validatorError(res.body)).toBe(true);
+  });
+
+  test('POST /users with extra field triggers strict validation', async () => {
+    const user = { ...genUser(), unexpected: 'shouldfail' };
+    const res = await request(BASE_URL)
+      .post('/users')
+      .send(user);
+    expect(res.status).toBe(422);
+    expect(validatorValidationError(res.body)).toBe(true);
+  });
+
+  test('POST /users with dangerous input is rejected', async () => {
+    for (const bad of dangerousInputs()) {
+      const user = { ...genUser(), username: bad };
+      const res = await request(BASE_URL)
+        .post('/users')
+        .send(user);
+      expect([400, 422]).toContain(res.status);
+      expect(validatorError(res.body) || validatorValidationError(res.body)).toBe(true);
+    }
+  });
+
+  test('POST /users with invalid nested object', async () => {
+    // invalid email type
+    const user = { ...genUser(), email: 'not-an-email' };
+    const res = await request(BASE_URL)
+      .post('/users')
+      .send(user);
+    expect(res.status).toBe(422);
+    expect(validatorValidationError(res.body)).toBe(true);
+  });
+
+  test('POST /users with enum out of range (userStatus)', async () => {
+    const user = { ...genUser(), userStatus: 99 };
+    const res = await request(BASE_URL)
+      .post('/users')
+      .send(user);
+    expect(res.status).toBe(422);
+    expect(validatorValidationError(res.body)).toBe(true);
+    expect(res.body.errors.some(e => e.field === 'userStatus')).toBe(true);
+  });
+
+  // HEAD, PATCH unsupported methods
+  test('should reject unsupported method', async () => {
+    let res = await request(BASE_URL)
+      .patch('/users')
+      .send(genUser());
+    expect(res.status).toBe(405);
+    expect(validatorError(res.body)).toBe(true);
+
+    res = await request(BASE_URL)
+      .head('/users')
+      .send(genUser());
+    expect([405, 400]).toContain(res.status);
+  });
+
+  test('should respond within 2 seconds', async () => {
+    const t0 = Date.now();
+    const user = genUser();
+    const res = await request(BASE_URL)
+      .post('/users')
+      .send(user);
+    expect(res.status).toBe(201);
+    expect(Date.now() - t0).toBeLessThanOrEqual(RESPONSE_TIME_LIMIT);
+  });
+
+  test('should not leak password in user response', async () => {
+    const user = genUser();
+    const res = await request(BASE_URL)
+      .post('/users')
+      .send(user);
+    expect(res.body).not.toHaveProperty('password');
+  });
+});
+
+describe('🔑 /users/login endpoint', () => {
+
+  beforeEach(async () => {
+    // Create a user to log in with
+    const user = genUser();
+    const res = await request(BASE_URL)
+      .post('/users')
+      .send(user);
+    if (res.status === 201) {
+      createdUsers = [user];
+    }
+  });
+
+  test('GET /users/login with valid credentials', async () => {
+    const user = createdUsers[0];
+    const res = await request(BASE_URL)
+      .get(`/users/login?username=${encodeURIComponent(user.username)}&password=${encodeURIComponent(user.password)}`);
+    expect(res.status).toBe(200);
+    expect(res.headers['x-rate-limit']).toBeDefined();
+    expect(res.headers['x-expires-after']).toBeDefined();
+    expect(validatorLoginResponse(res.body)).toBe(true);
+    expect(typeof res.body.token).toBe('string');
+    expect(typeof res.body.expiresAt).toBe('string');
+  });
+
+  test('GET /users/login with invalid username returns 400', async () => {
+    const res = await request(BASE_URL)
+      .get('/users/login?username=notfound&password=something');
+    expect(res.status).toBe(400);
+    expect(validatorError(res.body)).toBe(true);
+  });
+
+  test('GET /users/login with short password returns 400', async () => {
+    const user = createdUsers[0];
+    const res = await request(BASE_URL)
+      .get(`/users/login?username=${encodeURIComponent(user.username)}&password=short`);
+    expect(res.status).toBe(400);
+    expect(validatorError(res.body)).toBe(true);
+  });
+
+  test('GET /users/login with missing username', async () => {
+    const user = createdUsers[0];
+    const res = await request(BASE_URL)
+      .get(`/users/login?password=${encodeURIComponent(user.password)}`);
+    expect(res.status).toBe(400);
+  });
+
+  test('GET /users/login with missing password', async () => {
+    const user = createdUsers[0];
+    const res = await request(BASE_URL)
+      .get(`/users/login?username=${encodeURIComponent(user.username)}`);
+    expect(res.status).toBe(400);
+  });
+
+  test('GET /users/login with dangerous input', async () => {
+    for (const bad of dangerousInputs()) {
+      const res = await request(BASE_URL)
+        .get(`/users/login?username=${encodeURIComponent(bad)}&password=${encodeURIComponent(bad)}`);
+      expect([400, 422]).toContain(res.status);
+      expect(validatorError(res.body) || validatorValidationError(res.body)).toBe(true);
+    }
+  });
+
+  test('should respond within 2 seconds', async () => {
+    const user = createdUsers[0];
+    const t0 = Date.now();
+    const res = await request(BASE_URL)
+      .get(`/users/login?username=${encodeURIComponent(user.username)}&password=${encodeURIComponent(user.password)}`);
+    expect(res.status).toBe(200);
+    expect(Date.now() - t0).toBeLessThanOrEqual(RESPONSE_TIME_LIMIT);
+  });
+});
+
+// Integration tests / cross-endpoint workflow
+describe('🛒 Integration & user-pet workflow', () => {
+  let pet;
+  let user;
+
+  beforeEach(async () => {
+    user = genUser();
+    let res = await request(BASE_URL)
+      .post('/users')
+      .send(user);
+    expect(res.status).toBe(201);
+
+    pet = genPet();
+    res = await request(BASE_URL)
+      .post('/pets')
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+      .send(pet);
+    expect(res.status).toBe(201);
+    pet = res.body;
+  });
+
+  test('User can be created, can log in, and pet can be added, deleted, queried', async () => {
+    // Login
+    let res = await request(BASE_URL)
+      .get(`/users/login?username=${encodeURIComponent(user.username)}&password=${encodeURIComponent(user.password)}`);
+    expect(res.status).toBe(200);
+    expect(validatorLoginResponse(res.body)).toBe(true);
+
+    // Pet GET
+    res = await request(BASE_URL)
+      .get(`/pets/${pet.id}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(200);
+
+    // Pet DELETE
+    res = await request(BASE_URL)
+      .delete(`/pets/${pet.id}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(204);
+
+    // Pet GET fail
+    res = await request(BASE_URL)
+      .get(`/pets/${pet.id}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(res.status).toBe(404);
+  });
+
+  test('Rollback scenario: failed PUT cancels update', async () => {
+    // Try update with invalid data
+    const res = await request(BASE_URL)
+      .put(`/pets/${pet.id}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+      .send({ ...pet, status: 'not_a_status' });
+    expect(res.status).toBe(422);
+
+    // GET after failed PUT should return original status
+    const afterRes = await request(BASE_URL)
+      .get(`/pets/${pet.id}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(afterRes.status).toBe(200);
+    expect(afterRes.body.status).toBe(pet.status);
+  });
+});
+
+// Security edge tests only
+describe('🔒 Security & Edge Cases', () => {
+  test('should reject SQL/XSS on pet, user, login', async () => {
+    for (const bad of dangerousInputs()) {
+      // Pet
+      let pet = genPet({ name: bad });
+      let res = await request(BASE_URL)
         .post('/pets')
         .set('api_key', API_KEY)
         .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-        .send(newPet);
-      expect([400,422]).toContain(res.status);
-      expectAjv(errorSchema, res.body);
-    });
+        .send(pet);
+      expect([400, 422]).toContain(res.status);
 
-    test('POST /pets with large body returns 400/413/422', async () => {
-      // Simulate very large payload
-      let newPet = genNewPet({
-        name: 'LargeBody',
-        photoUrls: Array(1000).fill('https://example.com/img.jpg')
-      });
-      const res = await request(BASE_URL)
+      // User
+      let user = genUser({ username: bad });
+      res = await request(BASE_URL)
+        .post('/users')
+        .send(user);
+      expect([400, 422]).toContain(res.status);
+
+      // Login
+      res = await request(BASE_URL)
+        .get(`/users/login?username=${encodeURIComponent(bad)}&password=${encodeURIComponent(bad)}`);
+      expect([400, 422]).toContain(res.status);
+    }
+  });
+
+  test('should reject injection via category, tag fields', async () => {
+    for (const bad of dangerousInputs()) {
+      // Category.name
+      let pet = genPet({ category: { id: 1, name: bad } });
+      let res = await request(BASE_URL)
         .post('/pets')
         .set('api_key', API_KEY)
         .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
-        .send(newPet);
-      expect([400,422,413]).toContain(res.status);
-      expect(res.body && res.body.code ? true : true);
-    });
+        .send(pet);
+      expect([400, 422]).toContain(res.status);
 
-    test('CSRF protection: missing Origin/Referer should still allow GET', async () => {
-      // Simulate without Origin
-      const res = await request(BASE_URL)
-        .get('/pets');
-      expect([200]).toContain(res.status);
-    });
+      // Tag.name
+      pet = genPet({ tags: [{ id: 1, name: bad }] });
+      res = await request(BASE_URL)
+        .post('/pets')
+        .set('api_key', API_KEY)
+        .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+        .send(pet);
+      expect([400, 422]).toContain(res.status);
+    }
+  });
+
+  test('should reject missing Content-Type on all endpoints', async () => {
+    let res = await request(BASE_URL)
+      .post('/pets')
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+      .send(JSON.stringify(genPet()));
+    expect([415, 400, 422]).toContain(res.status);
+
+    res = await request(BASE_URL)
+      .post('/users')
+      .send(JSON.stringify(genUser()));
+    expect([415, 400, 422]).toContain(res.status);
+  });
+
+  test('should handle CORS appropriately', async () => {
+    let res = await request(BASE_URL)
+      .options('/pets')
+      .set('Origin', 'https://nothing.com');
+    expect(res.headers['access-control-allow-origin']).toBe('*');
+    expect([200, 204]).toContain(res.status);
+  });
+});
+
+// Tagging: smoke tests
+describe('[smoke] Pet creation smoke test', () => {
+  test('should create and GET pet', async () => {
+    const pet = genPet();
+    const res = await request(BASE_URL)
+      .post('/pets')
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`)
+      .send(pet);
+    expect(res.status).toBe(201);
+    const get = await request(BASE_URL)
+      .get(`/pets/${res.body.id}`)
+      .set('api_key', API_KEY)
+      .set('Authorization', `Bearer ${ACCESS_TOKEN}`);
+    expect(get.status).toBe(200);
+    expect(get.body.name).toBe(pet.name);
   });
 });
