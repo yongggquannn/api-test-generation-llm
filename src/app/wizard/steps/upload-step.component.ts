@@ -627,7 +627,19 @@ export class UploadStepComponent {
   }
 
   canContinue() {
-    return this.state.isValid();
+    console.log('Debug canContinue:', {
+      uploadedFileName: this.uploadedFileName(),
+      hasError: this.hasError(),
+      stateIsValid: this.state.isValid(),
+      stateUploaded: this.state.uploaded(),
+    });
+
+    return (
+      !!this.uploadedFileName() &&
+      !this.hasError() &&
+      this.state.isValid() &&
+      this.state.uploaded() !== null
+    ); // Extra safety check
   }
 
   next() {
