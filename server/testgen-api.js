@@ -357,6 +357,43 @@ app.post('/api/generate-tests', async (req, res) => {
     // Log parsing result
     if (files.mockServerFile) {
       console.log('✅ Successfully parsed both test file and mock server file');
+
+      // Automatically save and start the mock server
+      try {
+        const mockServerPath = path.join(__dirname, '..', 'generated-mock-server.js');
+        fs.writeFileSync(mockServerPath, files.mockServerFile, 'utf8');
+        console.log(`✅ Mock server file saved to ${mockServerPath}`);
+
+        // Auto-start the mock server if not already running
+        if (!mockServerProcess) {
+          const mockPort = process.env.MOCK_PORT || 3001;
+          mockServerProcess = spawn('node', [mockServerPath], {
+            cwd: path.join(__dirname, '..'),
+            stdio: 'pipe',
+            env: { ...process.env, MOCK_PORT: mockPort, NODE_ENV: 'test' }
+          });
+
+          mockServerProcess.stdout.on('data', (data) => {
+            console.log('Mock server:', data.toString());
+          });
+
+          mockServerProcess.stderr.on('data', (data) => {
+            console.error('Mock server error:', data.toString());
+          });
+
+          mockServerProcess.on('close', (code) => {
+            console.log(`Mock server process exited with code ${code}`);
+            mockServerProcess = null;
+          });
+
+          console.log(`✅ Mock server automatically started on port ${mockPort}`);
+        } else {
+          console.log('ℹ️  Mock server already running');
+        }
+      } catch (error) {
+        console.error('⚠️  Failed to auto-start mock server:', error.message);
+        // Continue anyway - don't fail the entire request
+      }
     } else {
       console.warn('⚠️  Only test file was generated (no mock server found in response)');
     }
@@ -658,119 +695,6 @@ app.post('/api/run-tests', async (req, res) => {
       message: error.message
     });
   }
-});
-
-// Start mock server
-app.post('/api/mock-server/start', async (req, res) => {
-  try {
-    const { mockServerFile } = req.body;
-
-    if (!mockServerFile) {
-      return res.status(400).json({ error: 'Mock server file content is required' });
-    }
-
-    // Stop existing mock server if running
-    if (mockServerProcess) {
-      mockServerProcess.kill();
-      mockServerProcess = null;
-    }
-
-    // Write mock server file
-    const mockServerPath = path.join(__dirname, '..', 'generated-mock-server.js');
-    fs.writeFileSync(mockServerPath, mockServerFile, 'utf8');
-
-    // Start mock server with MOCK_PORT environment variable
-    const mockPort = process.env.MOCK_PORT || 3001;
-    mockServerProcess = spawn('node', [mockServerPath], {
-      cwd: path.join(__dirname, '..'),
-      stdio: 'pipe',
-      env: { ...process.env, MOCK_PORT: mockPort }
-    });
-
-    let serverStarted = false;
-    let startupError = null;
-
-    mockServerProcess.stdout.on('data', (data) => {
-      const output = data.toString();
-      console.log('Mock server:', output);
-      if (output.includes('listening on port') || output.includes('Mock server running')) {
-        serverStarted = true;
-      }
-    });
-
-    mockServerProcess.stderr.on('data', (data) => {
-      const errorOutput = data.toString();
-      console.error('Mock server error:', errorOutput);
-      if (errorOutput.includes('EADDRINUSE') || errorOutput.includes('already in use')) {
-        startupError = `Port ${mockPort} is already in use`;
-      } else if (errorOutput.includes('Failed to start')) {
-        startupError = errorOutput;
-      }
-    });
-
-    mockServerProcess.on('close', (code) => {
-      if (code === 0) {
-        console.log('Mock server stopped normally');
-      } else if (code === 1) {
-        console.error(`Mock server failed to start or crashed with exit code ${code}`);
-      } else {
-        console.log(`Mock server process exited with code ${code}`);
-      }
-      mockServerProcess = null;
-    });
-
-    // Wait longer for server to start (3 seconds)
-    await new Promise(resolve => setTimeout(resolve, 3000));
-
-    // Check if server started successfully
-    if (startupError) {
-      return res.status(500).json({
-        success: false,
-        error: 'Mock server failed to start',
-        message: startupError
-      });
-    }
-
-    res.json({
-      success: true,
-      message: 'Mock server started',
-      port: parseInt(mockPort)
-    });
-
-  } catch (error) {
-    console.error('Error starting mock server:', error);
-    res.status(500).json({
-      error: 'Failed to start mock server',
-      message: error.message
-    });
-  }
-});
-
-// Stop mock server
-app.post('/api/mock-server/stop', (req, res) => {
-  try {
-    if (mockServerProcess) {
-      mockServerProcess.kill();
-      mockServerProcess = null;
-      res.json({ success: true, message: 'Mock server stopped' });
-    } else {
-      res.json({ success: false, message: 'No mock server running' });
-    }
-  } catch (error) {
-    console.error('Error stopping mock server:', error);
-    res.status(500).json({
-      error: 'Failed to stop mock server',
-      message: error.message
-    });
-  }
-});
-
-// Get mock server status
-app.get('/api/mock-server/status', (req, res) => {
-  res.json({
-    running: mockServerProcess !== null,
-    pid: mockServerProcess ? mockServerProcess.pid : null
-  });
 });
 
 // Get test report from file

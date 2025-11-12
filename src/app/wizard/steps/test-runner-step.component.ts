@@ -21,24 +21,6 @@ interface ParsedTestCase {
     <div class="test-runner-container">
       <h2>Test Execution</h2>
 
-      <!-- Mock Server Status -->
-      <div class="mock-server-section">
-        <h3>Mock Server</h3>
-        <div class="server-status">
-          <span [class.running]="mockServerRunning()" [class.stopped]="!mockServerRunning()">
-            {{ mockServerRunning() ? '● Running' : '○ Stopped' }}
-          </span>
-          @if (mockServerRunning()) {
-            <button (click)="stopMockServer()" [disabled]="isProcessing()">Stop Server</button>
-          } @else {
-            <button (click)="startMockServer()" [disabled]="isProcessing() || !hasMockServer()">Start Server</button>
-          }
-        </div>
-        @if (mockServerError()) {
-          <div class="error">{{ mockServerError() }}</div>
-        }
-      </div>
-
       <!-- Test Case Selection -->
       <div class="test-selection-section">
         <h3>Test Cases</h3>
@@ -75,14 +57,14 @@ interface ParsedTestCase {
           <div class="run-controls">
             <button
               (click)="runSelectedTests()"
-              [disabled]="selectedCount() === 0 || isRunning() || !mockServerRunning()"
+              [disabled]="selectedCount() === 0 || isRunning()"
               class="run-button"
             >
               Run Selected Tests ({{ selectedCount() }})
             </button>
             <button
               (click)="runAllTests()"
-              [disabled]="isRunning() || !mockServerRunning()"
+              [disabled]="isRunning()"
               class="run-all-button"
             >
               Run All Tests
@@ -191,35 +173,6 @@ interface ParsedTestCase {
       margin-top: 32px;
       margin-bottom: 16px;
       color: #555;
-    }
-
-    .mock-server-section {
-      background: #f5f5f5;
-      padding: 16px;
-      border-radius: 8px;
-      margin-bottom: 24px;
-    }
-
-    .server-status {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .server-status span {
-      font-weight: 600;
-      padding: 4px 12px;
-      border-radius: 4px;
-    }
-
-    .server-status span.running {
-      color: #10b981;
-      background: #d1fae5;
-    }
-
-    .server-status span.stopped {
-      color: #6b7280;
-      background: #e5e7eb;
     }
 
     .selection-controls {
@@ -530,13 +483,10 @@ export class TestRunnerStepComponent implements OnInit {
   testCases = signal<ParsedTestCase[]>([]);
   categorization = signal<TestCategory[]>([]);
   testReport = signal<TestReport | null>(null);
-  mockServerRunning = signal(false);
   isRunning = signal(false);
   isLoadingTests = signal(false);
-  isProcessing = signal(false);
   selectedCount = signal(0);
   error = signal<string | null>(null);
-  mockServerError = signal<string | null>(null);
 
   constructor(
     private wizardState: WizardStateService,
@@ -547,13 +497,6 @@ export class TestRunnerStepComponent implements OnInit {
 
   ngOnInit() {
     this.loadTestCases();
-    this.checkMockServerStatus();
-  }
-
-  hasMockServer(): boolean {
-    // Check if mock server file was generated
-    const testFile = this.wizardState.generatedTestFile();
-    return testFile !== null;
   }
 
   loadTestCases() {
@@ -610,59 +553,6 @@ export class TestRunnerStepComponent implements OnInit {
       error: (err) => {
         console.warn('Failed to categorize tests:', err);
         // Continue without categorization
-      }
-    });
-  }
-
-  checkMockServerStatus() {
-    this.testExecutionService.getMockServerStatus().subscribe({
-      next: (status) => {
-        this.mockServerRunning.set(status.running);
-      },
-      error: (err) => {
-        console.error('Failed to check mock server status:', err);
-      }
-    });
-  }
-
-  startMockServer() {
-    this.isProcessing.set(true);
-    this.mockServerError.set(null);
-
-    // Get mock server file from wizard state or fetch from test generation response
-    // For now, we'll assume it's stored in wizard state
-    const mockServerFile = localStorage.getItem('mockServerFile');
-
-    if (!mockServerFile) {
-      this.mockServerError.set('Mock server file not found. Please regenerate tests.');
-      this.isProcessing.set(false);
-      return;
-    }
-
-    this.testExecutionService.startMockServer({ mockServerFile }).subscribe({
-      next: (response) => {
-        this.mockServerRunning.set(true);
-        this.isProcessing.set(false);
-      },
-      error: (err) => {
-        this.mockServerError.set('Failed to start mock server: ' + err.message);
-        this.isProcessing.set(false);
-      }
-    });
-  }
-
-  stopMockServer() {
-    this.isProcessing.set(true);
-    this.mockServerError.set(null);
-
-    this.testExecutionService.stopMockServer().subscribe({
-      next: () => {
-        this.mockServerRunning.set(false);
-        this.isProcessing.set(false);
-      },
-      error: (err) => {
-        this.mockServerError.set('Failed to stop mock server: ' + err.message);
-        this.isProcessing.set(false);
       }
     });
   }

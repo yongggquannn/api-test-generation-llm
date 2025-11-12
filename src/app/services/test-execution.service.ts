@@ -62,21 +62,6 @@ export interface RunTestsResponse {
   reportPath?: string;
 }
 
-export interface MockServerStartRequest {
-  mockServerFile: string;
-}
-
-export interface MockServerStartResponse {
-  success: boolean;
-  message: string;
-  port: number;
-}
-
-export interface MockServerStatusResponse {
-  running: boolean;
-  pid: number | null;
-}
-
 @Injectable({
   providedIn: 'root'
 })
@@ -100,33 +85,6 @@ export class TestExecutionService {
    */
   runTests(request: RunTestsRequest): Observable<RunTestsResponse> {
     return this.http.post<RunTestsResponse>(`${this.apiUrl}/run-tests`, request).pipe(
-      catchError(this.handleError)
-    );
-  }
-
-  /**
-   * Start the mock server
-   */
-  startMockServer(request: MockServerStartRequest): Observable<MockServerStartResponse> {
-    return this.http.post<MockServerStartResponse>(`${this.apiUrl}/mock-server/start`, request).pipe(
-      catchError(this.handleError)
-    );
-  }
-
-  /**
-   * Stop the mock server
-   */
-  stopMockServer(): Observable<{ success: boolean; message: string }> {
-    return this.http.post<{ success: boolean; message: string }>(`${this.apiUrl}/mock-server/stop`, {}).pipe(
-      catchError(this.handleError)
-    );
-  }
-
-  /**
-   * Get mock server status
-   */
-  getMockServerStatus(): Observable<MockServerStatusResponse> {
-    return this.http.get<MockServerStatusResponse>(`${this.apiUrl}/mock-server/status`).pipe(
       catchError(this.handleError)
     );
   }
