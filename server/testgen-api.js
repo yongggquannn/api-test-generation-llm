@@ -172,6 +172,74 @@ async function generateJestTests(openapiSpec, client, config) {
   return response.choices[0].message.content;
 }
 
+// Remove // and /* */ comments from JSON-like text while preserving strings
+function stripJsonComments(input) {
+  let out = '';
+  let inString = false;
+  let quote = '';
+  let escaped = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    const next = input[i + 1];
+
+    if (inLineComment) {
+      if (ch === '\n') {
+        inLineComment = false;
+        out += ch;
+      }
+      continue;
+    }
+
+    if (inBlockComment) {
+      if (ch === '*' && next === '/') {
+        inBlockComment = false;
+        i++; // skip closing '/'
+      }
+      continue;
+    }
+
+    if (inString) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (ch === quote) {
+        inString = false;
+        quote = '';
+      }
+      continue;
+    }
+
+    // Not in string or comment
+    if (ch === '"' || ch === "'") {
+      inString = true;
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      inLineComment = true;
+      i++;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      inBlockComment = true;
+      i++;
+      continue;
+    }
+
+    out += ch;
+  }
+  return out;
+}
+
 // Evaluate generated test files using Azure OpenAI
 async function evaluateLLMModels(modelFileName) {
   const OUTPUT_FILE_PATH = path.resolve("./llm_eval_scores.json");
@@ -240,7 +308,7 @@ async function evaluateLLMModels(modelFileName) {
   9. Schema Reuse & Maintainability
   10. Response Validation & Consistency
 
-  Return your evaluation STRICTLY in valid JSON format.
+  Return your evaluation STRICTLY as raw JSON only. Do not include code fences, prose, or explanations. The JSON MUST be valid and parseable with JSON.parse. Do NOT include any comments (no // or /* */), and do NOT include trailing commas.
   Include only the models that have valid files.
   Example formats:
 
@@ -288,7 +356,8 @@ async function evaluateLLMModels(modelFileName) {
   const content = response.choices?.[0]?.message?.content?.trim();
 
   try {
-    const result = JSON.parse(content);
+    const sanitized = stripJsonComments(content || '');
+    const result = JSON.parse(sanitized);
     fs.writeFileSync(OUTPUT_FILE_PATH, JSON.stringify(result, null, 2));
     console.log(`✅ Evaluation results saved to ${OUTPUT_FILE_PATH}`);
     return result;

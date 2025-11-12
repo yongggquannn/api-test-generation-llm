@@ -12,6 +12,74 @@ const client = new OpenAI({
   defaultQuery: { "api-version": process.env.GPT41_API_VERSION },
 });
 
+// Remove // and /* */ comments from JSON-like text while preserving strings
+function stripJsonComments(input) {
+  let out = "";
+  let inString = false;
+  let quote = "";
+  let escaped = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    const next = input[i + 1];
+
+    if (inLineComment) {
+      if (ch === "\n") {
+        inLineComment = false;
+        out += ch;
+      }
+      continue;
+    }
+
+    if (inBlockComment) {
+      if (ch === "*" && next === "/") {
+        inBlockComment = false;
+        i++; // skip closing '/'
+      }
+      continue;
+    }
+
+    if (inString) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (ch === quote) {
+        inString = false;
+        quote = "";
+      }
+      continue;
+    }
+
+    // Not in string or comment
+    if (ch === '"' || ch === "'") {
+      inString = true;
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      inLineComment = true;
+      i++; // skip second '/'
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      inBlockComment = true;
+      i++; // skip '*'
+      continue;
+    }
+
+    out += ch;
+  }
+  return out;
+}
+
 async function evaluateLLMs() {
   const TEST_FILE_PATH = path.resolve("../generated-api.test.js");
   const OUTPUT_FILE_PATH = path.resolve("../src/assets/llm_eval_scores.json");
@@ -71,7 +139,9 @@ async function evaluateLLMs() {
   10. Response Validation & Consistency
     - Ensures correct headers, content-type, and absence of sensitive data.
 
-  Return your evaluation strictly in JSON format as follows as an example:
+  Return your evaluation STRICTLY as raw JSON only. Do not include code fences, prose, or explanations. The JSON MUST be valid and parseable with JSON.parse. Do NOT include any comments (no // or /* */), and do NOT include trailing commas.
+
+  Output format example:
   {
     "GPT 4": [5, 5, 4, 4, 5, 4, 5, 4, 5, 4],
     "GPT 5": [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
@@ -112,7 +182,8 @@ async function evaluateLLMs() {
     const content = response.choices?.[0]?.message?.content?.trim();
 
     try {
-      const result = JSON.parse(content);
+      const sanitized = stripJsonComments(content || "");
+      const result = JSON.parse(sanitized);
       console.log("Successfully parsed LLM evaluation results:");
       console.table(result);
 
