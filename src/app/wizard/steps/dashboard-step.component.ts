@@ -1026,9 +1026,6 @@ Chart.defaults.elements.bar.borderSkipped = false;
 
       .chart-container.pie-chart {
         min-height: 230px;
-        position: relative;
-        width: 100%;
-        height: clamp(250px, 50vh, 500px); /* responsive height */
       }
 
       .chart-container.radar-chart {
