@@ -123,19 +123,11 @@ Chart.defaults.elements.bar.borderSkipped = false;
       @if (activeTab === 'Overview' && testReport() && !isLoading()) {
       <div class="tabcontent active">
         <div class="grid" style="margin-bottom: 14px;">
-          <!-- Card 1: Pass Rate + Weighted Score -->
+          <!-- Card 1: Pass Rate -->
           <div class="card">
-            <h4 style="margin: 0 0 8px 0">Pass Rate & Weighted Score</h4>
+            <h4 style="margin: 0 0 8px 0">Pass Rate</h4>
             <div class="overview-stats">
               <div class="accuracy-value">{{ accuracy() }}%</div>
-              <div class="stats-detail">
-                <div class="small">Pass Rate</div>
-                <div class="small">Weighted Score:</div>
-              </div>
-              <div class="perf-score" style="text-align: left;">
-                <div class="perf-value">{{ performanceScore() }}%</div>
-                <div class="small">Weighted (70% pass rate, 30% stability)</div>
-              </div>
             </div>
           </div>
 
@@ -1469,7 +1461,6 @@ export class DashboardStepComponent
   totalFailed = signal(0);
   totalSkipped = signal(0);
   accuracy = signal('0.00');
-  performanceScore = signal('0.0');
   totalAPIs = signal(0);
   avgExecTime = signal('-- ms');
   totalExecTime = signal('-- ms');
@@ -1662,11 +1653,6 @@ export class DashboardStepComponent
       totalTests > 0 ? ((totalPassed / totalTests) * 100).toFixed(2) : '0.00';
     this.accuracy.set(accuracy);
 
-    const perfScore = (
-      parseFloat(accuracy) * 0.7 +
-      (totalTests > 0 ? (totalPassed / totalTests) * 100 : 0) * 0.3
-    ).toFixed(1);
-    this.performanceScore.set(perfScore);
     this.lastRun.set(new Date().toLocaleString());
 
     // Analyze APIs
@@ -1936,7 +1922,7 @@ export class DashboardStepComponent
           datalabels: {
             align: 'top',
             anchor: 'end',
-            offset: 6,
+            offset: -4,
             clamp: true,
             color: '#0f172a',
             font: { weight: 'bold', size: 12 },
@@ -2113,7 +2099,14 @@ export class DashboardStepComponent
         maintainAspectRatio: false,
         plugins: {
           legend: { position: 'top' },
-          datalabels: { display: true },
+          datalabels: {
+            align: 'top',
+            anchor: 'end',
+            offset: -4,
+            clamp: true,
+            color: '#0f172a',
+            font: { weight: 'bold', size: 12 },
+          },
         },
         scales: {
           y: { beginAtZero: true, title: { display: true, text: 'ms' } },
@@ -2208,7 +2201,12 @@ export class DashboardStepComponent
         plugins: {
           legend: { position: 'top' },
           datalabels: {
-            display: true,
+            align: 'top',
+            anchor: 'end',
+            offset: -4,
+            clamp: true,
+            color: '#0f172a',
+            font: { weight: 'bold', size: 12 },
           },
         },
         scales: { y: { beginAtZero: true, max: 100 } },
@@ -2352,7 +2350,12 @@ export class DashboardStepComponent
         plugins: {
           legend: { display: false },
           datalabels: {
-            display: true,
+            align: 'top',
+            anchor: 'end',
+            offset: -4,
+            clamp: true,
+            color: '#0f172a',
+            font: { weight: 'bold', size: 12 },
           },
         },
         scales: { y: { beginAtZero: true } },
@@ -2446,7 +2449,14 @@ export class DashboardStepComponent
           options: {
             plugins: {
               legend: { display: false },
-              datalabels: { display: true },
+              datalabels: {
+                align: 'top',
+                anchor: 'end',
+                offset: -4,
+                clamp: true,
+                color: '#0f172a',
+                font: { weight: 'bold', size: 12 },
+              },
               tooltip: {
                 callbacks: {
                   label: (tooltipItem: any) =>
@@ -2526,7 +2536,14 @@ export class DashboardStepComponent
                     `${tooltipCtx.label}: ${tooltipCtx.raw} ms`,
                 },
               },
-              datalabels: { display: true },
+              datalabels: {
+                align: 'top',
+                anchor: 'end',
+                offset: -4,
+                clamp: true,
+                color: '#0f172a',
+                font: { weight: 'bold', size: 12 },
+              },
             },
             scales: {
               y: {
@@ -2577,7 +2594,14 @@ export class DashboardStepComponent
           options: {
             plugins: {
               legend: { display: false },
-              datalabels: { display: true },
+              datalabels: {
+                align: 'top',
+                anchor: 'end',
+                offset: -4,
+                clamp: true,
+                color: '#0f172a',
+                font: { weight: 'bold', size: 12 },
+              },
             },
             maintainAspectRatio: false,
             scales: {
@@ -2598,14 +2622,25 @@ export class DashboardStepComponent
 
         const existing = this.charts.get('errorStatus');
         const errorCodeMap = this.errorCodeCounts();
-        const labels = Object.keys(errorCodeMap)
+
+        // Create array of [code, count] pairs
+        const codePairs = Object.keys(errorCodeMap)
           .map((code) => parseInt(code, 10))
           .filter((code) => Number.isFinite(code) && code >= 400 && code < 600)
-          .sort((a, b) => a - b)
-          .map((code) => code.toString());
-        const values = labels.map(
-          (label) => errorCodeMap[parseInt(label, 10)] || 0
-        );
+          .map((code) => ({
+            code: code,
+            count: errorCodeMap[code] || 0
+          }))
+          // Sort by count descending, with 0 counts always last
+          .sort((a, b) => {
+            if (a.count === 0 && b.count === 0) return a.code - b.code;
+            if (a.count === 0) return 1;
+            if (b.count === 0) return -1;
+            return b.count - a.count;
+          });
+
+        const labels = codePairs.map((pair) => pair.code.toString());
+        const values = codePairs.map((pair) => pair.count);
         const hasData = values.some((value) => Number(value) > 0);
         this.errorStatusHasData.set(hasData);
 
@@ -2646,52 +2681,13 @@ export class DashboardStepComponent
             plugins: {
               legend: { position: 'top' },
               datalabels: {
-                anchor: (context: any) => {
-                  const dataArr = context.chart.data.datasets[0].data;
-                  const total = dataArr.reduce(
-                    (acc: number, val: number) => acc + val,
-                    0
-                  );
-                  const percent =
-                    (context.dataset.data[context.dataIndex] / total) * 100;
-
-                  // If slice is small, put label outside
-                  return percent < 10 ? 'end' : 'center';
-                },
-                align: (context: any) => {
-                  const dataArr = context.chart.data.datasets[0].data;
-                  const total = dataArr.reduce(
-                    (acc: number, val: number) => acc + val,
-                    0
-                  );
-                  const percent =
-                    (context.dataset.data[context.dataIndex] / total) * 100;
-
-                  return percent < 10 ? 'end' : 'center';
-                },
-                offset: (context: any) => {
-                  const dataArr = context.chart.data.datasets[0].data;
-                  const total = dataArr.reduce(
-                    (acc: number, val: number) => acc + val,
-                    0
-                  );
-                  const percent =
-                    (context.dataset.data[context.dataIndex] / total) * 100;
-
-                  return percent < 10 ? 8 : 0;
-                },
-                color: (context: any) => {
-                  const dataArr = context.chart.data.datasets[0].data;
-                  const total = dataArr.reduce(
-                    (acc: number, val: number) => acc + val,
-                    0
-                  );
-                  const percent =
-                    (context.dataset.data[context.dataIndex] / total) * 100;
-
-                  return percent < 10 ? '#000' : '#ffffff';
-                },
-                font: { weight: 'bold', size: 11 },
+                anchor: 'center',
+                align: 'center',
+                offset: 0,
+                clamp: true,
+                clip: false,
+                color: '#ffffff',
+                font: { weight: 'bold', size: 10 },
                 formatter: (value: any, pluginCtx: any) => {
                   const dataArr = pluginCtx.chart.data.datasets[0].data;
                   const total = dataArr.reduce(
@@ -2703,7 +2699,9 @@ export class DashboardStepComponent
                     : '0';
                   const label =
                     pluginCtx.chart.data.labels?.[pluginCtx.dataIndex] ?? '';
-                  return `${label}: ${value}\n(${percent}%)`;
+                  return label
+                    ? `${label}: ${value}\n(${percent}%)`
+                    : `${value}\n(${percent}%)`;
                 },
               },
             },
