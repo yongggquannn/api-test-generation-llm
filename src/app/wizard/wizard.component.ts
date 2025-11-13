@@ -352,17 +352,17 @@ export class WizardComponent {
 
   private updateCurrentStep(url: string): void {
     if (url.includes('upload')) {
-      this.currentStep = Math.max(this.currentStep, 1);
+      this.currentStep = 1;
     } else if (url.includes('validate')) {
-      this.currentStep = Math.max(this.currentStep, 2);
+      this.currentStep = 2;
     } else if (url.includes('generate')) {
-      this.currentStep = Math.max(this.currentStep, 3);
+      this.currentStep = 3;
     } else if (url.includes('test-cases')) {
-      this.currentStep = Math.max(this.currentStep, 4);
+      this.currentStep = 4;
     } else if (url.includes('test-runner')) {
-      this.currentStep = Math.max(this.currentStep, 5);
+      this.currentStep = 5;
     } else if (url.includes('dashboard')) {
-      this.currentStep = Math.max(this.currentStep, 6);
+      this.currentStep = 6;
     }
   }
 
