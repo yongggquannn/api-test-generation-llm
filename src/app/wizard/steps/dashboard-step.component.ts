@@ -338,17 +338,24 @@ Chart.defaults.elements.bar.borderSkipped = false;
               </div>
             </div>
 
-            <div class="card">
+            <div class="card summary">
               <h4 style="margin: 0 0 8px 0">Summary</h4>
-              <div class="kpi">
+              <!-- Total -->
+              <div class="kpi total">
+                <h3>Total</h3>
+                <div class="value">
+                  {{ filteredPassed() + filteredFailed() + filteredSkipped() }}
+                </div>
+              </div>
+              <div class="kpi passed">
                 <h3>Passed</h3>
                 <div class="value">{{ filteredPassed() }}</div>
               </div>
-              <div class="kpi">
+              <div class="kpi failed">
                 <h3>Failed</h3>
                 <div class="value">{{ filteredFailed() }}</div>
               </div>
-              <div class="kpi">
+              <div class="kpi skipped">
                 <h3>Skipped</h3>
                 <div class="value">{{ filteredSkipped() }}</div>
               </div>
@@ -822,6 +829,24 @@ Chart.defaults.elements.bar.borderSkipped = false;
         font-size: 1.1rem;
         font-weight: 600;
         color: #000; /* Match "Execution Time" - pure black */
+      }
+      .card.summary {
+        padding: 16px 20px;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+        transition: box-shadow 0.2s ease;
+      }
+
+      .card.summary:hover {
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+      }
+
+      .card.summary h4 {
+        margin: 0 0 8px 0;
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #000;
       }
 
       .kpi {
@@ -2669,7 +2694,7 @@ export class DashboardStepComponent
           .filter((code) => Number.isFinite(code) && code >= 400 && code < 600)
           .map((code) => ({
             code: code,
-            count: errorCodeMap[code] || 0
+            count: errorCodeMap[code] || 0,
           }))
           // Sort by count descending, with 0 counts always last
           .sort((a, b) => {
