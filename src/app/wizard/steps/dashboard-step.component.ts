@@ -1974,7 +1974,7 @@ export class DashboardStepComponent
         plugins: {
           legend: {
             display: true,
-            position: 'top'
+            position: 'top',
           },
           datalabels: {
             align: 'top',
@@ -2162,19 +2162,41 @@ export class DashboardStepComponent
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        layout: {
+          padding: {
+            top: 30,
+            bottom: 10,
+            left: 10,
+            right: 10,
+          },
+        },
         plugins: {
-          legend: { position: 'top' },
+          legend: {
+            position: 'top',
+            labels: {
+              padding: 15,
+              boxWidth: 12,
+              font: { size: 11 },
+            },
+          },
           datalabels: {
             align: 'top',
             anchor: 'end',
-            offset: -4,
-            clamp: true,
+            offset: 2,
+            clamp: false,
             color: '#0f172a',
-            font: { weight: 'bold', size: 12 },
+            font: { weight: 'bold', size: 11 },
           },
         },
         scales: {
-          y: { beginAtZero: true, title: { display: true, text: 'ms' } },
+          y: {
+            beginAtZero: true,
+            title: { display: true, text: 'ms' },
+            suggestedMax: (() => {
+              const max = Math.max(...avgDurations);
+              return max > 0 ? max * 1.15 : 10;
+            })(),
+          },
           y1: {
             beginAtZero: true,
             position: 'right',
