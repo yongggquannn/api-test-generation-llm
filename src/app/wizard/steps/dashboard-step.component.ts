@@ -1880,15 +1880,12 @@ export class DashboardStepComponent
     const numericFailed = failed.map((v) => Number(v) || 0);
     const numericSkipped = skipped.map((v) => Number(v) || 0);
 
-    // ✅ Aggregate totals
-    const totalPassed = numericPassed.reduce((a, b) => a + b, 0);
-    const totalFailed = numericFailed.reduce((a, b) => a + b, 0);
-    const totalSkipped = numericSkipped.reduce((a, b) => a + b, 0);
+    // Check if there's any data
+    const hasData =
+      numericPassed.some((v) => v > 0) ||
+      numericFailed.some((v) => v > 0) ||
+      numericSkipped.some((v) => v > 0);
 
-    const labels = ['Passed', 'Failed', 'Skipped'];
-    const values = [totalPassed, totalFailed, totalSkipped];
-
-    const hasData = values.some((v) => Number(v) > 0);
     this.overviewHasData.set(hasData);
     if (!hasData) {
       if (existing) existing.destroy();
@@ -1901,15 +1898,47 @@ export class DashboardStepComponent
     if (!ctx) return;
     if (existing) existing.destroy();
 
+    // Format labels with word breaks for better display
+    const formattedLabels = categories.map((cat) => {
+      // Split long category names into multiple lines
+      const words = cat.split(' ');
+      const lines: string[] = [];
+      let currentLine = '';
+
+      words.forEach((word) => {
+        if ((currentLine + ' ' + word).trim().length > 20) {
+          if (currentLine) lines.push(currentLine.trim());
+          currentLine = word;
+        } else {
+          currentLine = currentLine ? currentLine + ' ' + word : word;
+        }
+      });
+      if (currentLine) lines.push(currentLine.trim());
+
+      return lines;
+    });
+
     const chart = new Chart(ctx, {
       type: 'bar',
       data: {
-        labels,
+        labels: formattedLabels,
         datasets: [
           {
-            label: 'Number of Tests',
-            data: values,
-            backgroundColor: ['#28a745', '#dc3545', '#ffc107'],
+            label: 'Passed',
+            data: numericPassed,
+            backgroundColor: '#28a745',
+            borderRadius: 8,
+          },
+          {
+            label: 'Failed',
+            data: numericFailed,
+            backgroundColor: '#dc3545',
+            borderRadius: 8,
+          },
+          {
+            label: 'Skipped',
+            data: numericSkipped,
+            backgroundColor: '#ffc107',
             borderRadius: 8,
           },
         ],
@@ -1918,7 +1947,10 @@ export class DashboardStepComponent
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { display: false },
+          legend: {
+            display: true,
+            position: 'top'
+          },
           datalabels: {
             align: 'top',
             anchor: 'end',
@@ -1926,11 +1958,19 @@ export class DashboardStepComponent
             clamp: true,
             color: '#0f172a',
             font: { weight: 'bold', size: 12 },
+            formatter: (value: number) => {
+              return value > 0 ? value : '';
+            },
           },
         },
         scales: {
           x: {
-            title: { display: true, text: 'Result Category' },
+            title: { display: true, text: 'Test Categories' },
+            ticks: {
+              autoSkip: false,
+              maxRotation: 0,
+              minRotation: 0,
+            },
           },
           y: {
             beginAtZero: true,
