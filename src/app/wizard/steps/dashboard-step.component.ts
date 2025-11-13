@@ -183,7 +183,8 @@ Chart.defaults.elements.bar.borderSkipped = false;
           <div class="chart-container bar-chart">
             <canvas
               #overviewChart
-              height="140"
+              class="chart-canvas"
+              height="400"
               [class.chart-canvas-hidden]="overviewHasData() === false"
             ></canvas>
             @if (overviewHasData() === false) {
@@ -1052,6 +1053,11 @@ Chart.defaults.elements.bar.borderSkipped = false;
       .chart-container canvas {
         width: 100% !important;
         height: 100% !important;
+      }
+
+      .chart-canvas {
+        height: 200px !important;
+        width: 100% !important;
       }
 
       .chart-canvas-hidden {
