@@ -142,7 +142,7 @@ function parseMultiFileResponse(llmOutput) {
 // Function to generate Jest tests
 async function generateJestTests(openapiSpec, client, config) {
   // Read prompt from external file
-  const promptPath = path.join(__dirname, '..', 'llm-feature', 'prompt.md');
+  const promptPath = path.join(__dirname, '..', 'src', 'prompts', 'prompt.md');
   let promptTemplate;
 
   try {
@@ -242,8 +242,6 @@ function stripJsonComments(input) {
 
 // Evaluate generated test files using Azure OpenAI
 async function evaluateLLMModels(modelFileName) {
-  const OUTPUT_FILE_PATH = path.resolve("./llm_eval_scores.json");
-
   // Detect model type from filename (case-insensitive)
   let gpt_4 = null;
   let gpt_5 = null;
@@ -353,16 +351,11 @@ ${fallbackContent}
   try {
     const sanitized = stripJsonComments(content || '');
     const result = JSON.parse(sanitized);
-    fs.writeFileSync(OUTPUT_FILE_PATH, JSON.stringify(result, null, 2));
-    console.log(`✅ Evaluation results saved to ${OUTPUT_FILE_PATH}`);
+    console.log(`✅ Evaluation complete`);
     return result;
   } catch (err) {
     console.error("⚠️ Failed to parse LLM output:", err.message);
-    fs.writeFileSync(
-      OUTPUT_FILE_PATH,
-      JSON.stringify({ error: "Invalid LLM output", raw_output: content }, null, 2)
-    );
-    return { error: "Invalid LLM output" };
+    return { error: "Invalid LLM output", raw_output: content };
   }
 }
 
@@ -418,13 +411,34 @@ app.post('/api/generate-tests', async (req, res) => {
     // Parse the multi-file response
     const files = parseMultiFileResponse(llmOutput);
 
+    // Automatically save test file to generated-tests/ folder
+    let testFilePath = null;
+    try {
+      const safeModelName = config.name.replace(/\s+/g, '-').toLowerCase();
+      const testFileName = `generated-api-${safeModelName}.test.js`;
+      testFilePath = path.join(__dirname, '..', 'generated-tests', testFileName);
+
+      // Ensure generated-tests directory exists
+      const testDir = path.join(__dirname, '..', 'generated-tests');
+      if (!fs.existsSync(testDir)) {
+        fs.mkdirSync(testDir, { recursive: true });
+      }
+
+      // Write test file to disk
+      fs.writeFileSync(testFilePath, files.testFile, 'utf8');
+      console.log(`✅ Test file saved to ${testFilePath}`);
+    } catch (error) {
+      console.error('⚠️  Failed to save test file:', error.message);
+      // Continue anyway - don't fail the entire request
+    }
+
     // Log parsing result
     if (files.mockServerFile) {
       console.log('✅ Successfully parsed both test file and mock server file');
 
       // Automatically save and start the mock server
       try {
-        const mockServerPath = path.join(__dirname, '..', 'generated-mock-server.js');
+        const mockServerPath = path.join(__dirname, '..', 'mock-servers', 'generated-mock-server.js');
         fs.writeFileSync(mockServerPath, files.mockServerFile, 'utf8');
         console.log(`✅ Mock server file saved to ${mockServerPath}`);
 
@@ -466,7 +480,8 @@ app.post('/api/generate-tests', async (req, res) => {
       success: true,
       testFile: files.testFile,
       mockServerFile: files.mockServerFile,
-      model: config.name
+      model: config.name,
+      filePath: testFilePath ? `generated-tests/${path.basename(testFilePath)}` : null
     });
 
   } catch (error) {
@@ -492,7 +507,13 @@ app.post('/api/save-test-file', async (req, res) => {
     console.log(`model id: ${config.name}`);
     const safeModelName = config.name.replace(/\s+/g, '-').toLowerCase();
     const testFileName = `generated-api-${safeModelName}.test.js`;
-    const testFilePath = path.join(__dirname, '..', testFileName);
+    const testFilePath = path.join(__dirname, '..', 'generated-tests', testFileName);
+
+    // Ensure generated-tests directory exists
+    const testDir = path.join(__dirname, '..', 'generated-tests');
+    if (!fs.existsSync(testDir)) {
+      fs.mkdirSync(testDir, { recursive: true });
+    }
 
     // Write test file to disk
     fs.writeFileSync(testFilePath, testFile, 'utf8');
@@ -500,7 +521,7 @@ app.post('/api/save-test-file', async (req, res) => {
 
     res.json({
       success: true,
-      filePath: testFileName, // Return relative path for Jest
+      filePath: `generated-tests/${testFileName}`, // Return relative path for Jest
       absolutePath: testFilePath,
     });
 
@@ -553,7 +574,7 @@ app.post('/api/categorize-tests', async (req, res) => {
     console.log('Categorizing test cases...');
 
     // Read categorization prompt
-    const promptPath = path.join(__dirname, '..', 'categorizationprompt.md');
+    const promptPath = path.join(__dirname, '..', 'src', 'prompts', 'categorizationprompt.md');
     let promptTemplate;
 
     try {
@@ -736,9 +757,10 @@ app.post('/api/run-tests', async (req, res) => {
       categories: categorizedSummary
     };
 
-    // Save report to disk (similar to runner.js)
+    // Save report to disk in test-reports/ folder
     const testFileName = path.basename(testFilePath, path.extname(testFilePath));
-    const outputPath = path.join(projectRoot, `${testFileName}report.json`);
+    const reportFileName = `${testFileName}.report.json`;
+    const outputPath = path.join(projectRoot, 'test-reports', reportFileName);
     const outputDir = path.dirname(outputPath);
     if (!fs.existsSync(outputDir)) {
       fs.mkdirSync(outputDir, { recursive: true });
@@ -749,7 +771,7 @@ app.post('/api/run-tests', async (req, res) => {
     res.json({
       success: true,
       report,
-      reportPath: `${testFileName}report.json`
+      reportPath: `test-reports/${reportFileName}`
     });
 
   } catch (error) {
@@ -766,7 +788,14 @@ app.get('/api/test-report/:reportFileName', (req, res) => {
   try {
     const { reportFileName } = req.params;
     const projectRoot = path.join(__dirname, '..');
-    const reportPath = path.join(projectRoot, reportFileName);
+
+    // Handle both cases: with or without 'test-reports/' prefix
+    let reportPath;
+    if (reportFileName.startsWith('test-reports/')) {
+      reportPath = path.join(projectRoot, reportFileName);
+    } else {
+      reportPath = path.join(projectRoot, 'test-reports', reportFileName);
+    }
 
     if (!fs.existsSync(reportPath)) {
       return res.status(404).json({
@@ -793,13 +822,20 @@ app.get('/api/test-report/:reportFileName', (req, res) => {
 app.get('/api/test-reports', (req, res) => {
   try {
     const projectRoot = path.join(__dirname, '..');
-    const files = fs.readdirSync(projectRoot);
+    const reportsDir = path.join(projectRoot, 'test-reports');
+
+    // Ensure test-reports directory exists
+    if (!fs.existsSync(reportsDir)) {
+      fs.mkdirSync(reportsDir, { recursive: true });
+    }
+
+    const files = fs.readdirSync(reportsDir);
     const reportFiles = files
-      .filter(file => file.endsWith('report.json'))
+      .filter(file => file.endsWith('report.json') || file.endsWith('.json'))
       .map(file => ({
         fileName: file,
-        path: file,
-        lastModified: fs.statSync(path.join(projectRoot, file)).mtime
+        path: `test-reports/${file}`,
+        lastModified: fs.statSync(path.join(reportsDir, file)).mtime
       }))
       .sort((a, b) => b.lastModified - a.lastModified);
 

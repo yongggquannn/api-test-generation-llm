@@ -18,6 +18,7 @@ export interface GenerateTestsResponse {
   testFile: string;
   mockServerFile?: string;
   model: string;
+  filePath?: string; // Path to saved test file in generated-tests/
 }
 
 export interface LlmEvaluationResponse {

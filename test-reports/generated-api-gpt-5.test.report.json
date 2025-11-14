@@ -1,0 +1,196 @@
+{
+  "summary": {
+    "totalTests": 18,
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0,
+    "totalExecutionTime": 353,
+    "totalTestTime": 81,
+    "averageTimePerTest": 4.5
+  },
+  "categories": {
+    "Functional & Endpoint Coverage": {
+      "Positive test cases": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets endpoint GET /pets should return 200 and array of pets",
+            "status": "passed",
+            "duration": 20,
+            "failureMessages": []
+          },
+          {
+            "title": "/users endpoint POST /users should create user",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      },
+      "CRUD operations (GET, POST, PUT, DELETE)": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets/{petId} endpoint GET /pets/{petId} should return 200 for existing pet",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} endpoint PUT /pets/{petId} should update pet",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} endpoint DELETE /pets/{petId} should delete pet",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Validation Rules": {
+      "Invalid nested objects or arrays": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets endpoint POST /pets with invalid data should return 422",
+            "status": "passed",
+            "duration": 4,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Authentication & Authorization": {
+      "Missing credentials": {
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets endpoint POST /pets missing authentication should return 401",
+            "status": "passed",
+            "duration": 4,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets endpoint GET /pets with invalid query param should return 400",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} endpoint GET /pets/{petId} with invalid ID should return 400",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/users endpoint POST /users with invalid data should return 400",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          },
+          {
+            "title": "/users/login endpoint GET /users/login with invalid credentials should return 400",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Valid authentication": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/users/login endpoint GET /users/login should return token for valid credentials",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Negative & Error Handling": {
+      "Unsupported HTTP methods (PATCH, HEAD)": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets endpoint PATCH /pets should return 405",
+            "status": "passed",
+            "duration": 4,
+            "failureMessages": []
+          }
+        ]
+      },
+      "Invalid request bodies or headers": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets/{petId} endpoint GET /pets/{petId} not found should return 404",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Security & Edge Cases": {
+      "XSS payloads": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "/pets/{petId} endpoint Security: SQL injection in pet name should return 400/422",
+            "status": "passed",
+            "duration": 3,
+            "failureMessages": []
+          },
+          {
+            "title": "/pets/{petId} endpoint Security: XSS in pet name should return 400/422",
+            "status": "passed",
+            "duration": 2,
+            "failureMessages": []
+          },
+          {
+            "title": "/users endpoint Security: XSS in username should return 400/422",
+            "status": "passed",
+            "duration": 1,
+            "failureMessages": []
+          }
+        ]
+      }
+    },
+    "Performance & Rate Limiting": {
+      "Rate limiting": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "tests": [
+          {
+            "title": "Rate limiting tests Trigger 429 Too Many Requests",
+            "status": "passed",
+            "duration": 20,
+            "failureMessages": []
+          }
+        ]
+      }
+    }
+  }
+}
